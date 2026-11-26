@@ -112,6 +112,9 @@ function Postal_BlackBook:MAIL_SHOW()
 	end
 	self:RegisterEvent("PLAYER_LEAVING_WORLD", "Reset")
 	if self.AddAlt then self:AddAlt() end
+	-- Ask the server for a fresh in-game friend list
+	if C_FriendList and C_FriendList.ShowFriends then pcall(C_FriendList.ShowFriends)
+	elseif ShowFriends then pcall(ShowFriends) end
 end
 
 function Postal_BlackBook:MAIL_CLOSED()
@@ -422,13 +425,120 @@ function Postal_BlackBook.RemoveContact(dropdownbutton, arg1, arg2, checked)
 	end
 end
 
+-- Friends shown in the menu: in-game friends + Battle.net friends currently playing this WoW version
+local friendLabels = {}
+
+local function AddFriendEntry(seen, name, label)
+	if not name or name == "" or seen[name] then return end
+	seen[name] = true
+	sorttable[#sorttable + 1] = name
+	friendLabels[name] = label or name
+end
+
+-- Builds "Name" or "Name-Realm" depending on whether the character is on our realm
+local function MailNameFor(charName, realmName)
+	if not charName or charName == "" then return nil end
+	if strfind(charName, "-", 1, true) then return charName end
+	if realmName and realmName ~= "" then
+		realmName = gsub(realmName, "[%s%-']", "")
+		local myRealm = GetNormalizedRealmName and GetNormalizedRealmName() or gsub(GetRealmName(), "[%s%-']", "")
+		if realmName ~= myRealm then return charName.."-"..realmName end
+	end
+	return charName
+end
+
+-- Server type tag (PvP / RPG / PvE / HC) deduced from a realm name
+local function RealmTypeTag(realmName)
+	if not realmName or realmName == "" then return nil end
+	local r = strlower(gsub(realmName, "[%s%-']", ""))
+	if strfind(r, "hardcore", 1, true) or strfind(r, "hc$") then return "HC" end
+	if strfind(r, "rpg", 1, true) or strfind(r, "rp$") or strfind(r, "rppv[pe]$") then return "RPG" end
+	if strfind(r, "pvp", 1, true) then return "PvP" end
+	if strfind(r, "pve", 1, true) then return "PvE" end
+	return nil
+end
+
+-- Menu label: character name without realm, followed by the server type tag
+local function FriendDisplayName(mailName)
+	local charName, realmName = strmatch(mailName, "^([^%-]+)%-(.+)$")
+	if not charName then
+		charName = mailName
+		realmName = GetRealmName()
+	end
+	local tag = RealmTypeTag(realmName)
+	if tag then return format("%s |cffffd200%s|r", charName, tag) end
+	return charName
+end
+
+local function IsMailableGameAccount(g)
+	if not g or not g.isOnline or not g.characterName or g.characterName == "" then return false end
+	if g.clientProgram ~= BNET_CLIENT_WOW then return false end
+	if WOW_PROJECT_ID and g.wowProjectID and g.wowProjectID ~= WOW_PROJECT_ID then return false end
+	local myFaction = UnitFactionGroup("player")
+	if g.factionName and myFaction and g.factionName ~= myFaction then return false end
+	return true
+end
+
 function Postal_BlackBook:SortAndCountNumFriends()
 	wipe(sorttable)
-	local numFriends = C_FriendList.GetNumFriends()
-	for i = 1, numFriends do
-		sorttable[i] = C_FriendList.GetFriendInfoByIndex(i).name
+	wipe(friendLabels)
+	local seen = {}
+
+	-- In-game (character) friends
+	if C_FriendList and C_FriendList.GetNumFriends then
+		for i = 1, (C_FriendList.GetNumFriends() or 0) do
+			local fi = C_FriendList.GetFriendInfoByIndex(i)
+			if fi and fi.name then
+				local label = fi.connected and FriendDisplayName(fi.name) or ("|cff808080"..FriendDisplayName(fi.name).."|r")
+				AddFriendEntry(seen, fi.name, label)
+			end
+		end
+	elseif GetNumFriends then
+		for i = 1, (GetNumFriends() or 0) do
+			local name, _, _, _, connected = GetFriendInfo(i)
+			if name then AddFriendEntry(seen, name, connected and FriendDisplayName(name) or ("|cff808080"..FriendDisplayName(name).."|r")) end
+		end
 	end
 
+	-- Battle.net friends playing WoW right now
+	if BNGetNumFriends then
+		local numBNet = BNGetNumFriends() or 0
+		for i = 1, numBNet do
+			if C_BattleNet and C_BattleNet.GetFriendAccountInfo then
+				local acc = C_BattleNet.GetFriendAccountInfo(i)
+				if acc then
+					local tag = acc.accountName or (acc.battleTag and strsplit("#", acc.battleTag)) or ""
+					local numGame = C_BattleNet.GetFriendNumGameAccounts and C_BattleNet.GetFriendNumGameAccounts(i) or 0
+					if numGame > 0 then
+						for j = 1, numGame do
+							local g = C_BattleNet.GetFriendGameAccountInfo(i, j)
+							if IsMailableGameAccount(g) then
+								local name = MailNameFor(g.characterName, g.realmName)
+								AddFriendEntry(seen, name, format("%s |cff82c5ff(%s)|r", FriendDisplayName(name), tag))
+							end
+						end
+					elseif IsMailableGameAccount(acc.gameAccountInfo) then
+						local g = acc.gameAccountInfo
+						local name = MailNameFor(g.characterName, g.realmName)
+						AddFriendEntry(seen, name, format("%s |cff82c5ff(%s)|r", FriendDisplayName(name), tag))
+					end
+				end
+			elseif BNGetFriendInfo then
+				local _, presenceName, battleTag, _, toonName, toonID, client, isOnline = BNGetFriendInfo(i)
+				if isOnline and toonName and client == BNET_CLIENT_WOW then
+					local realmName
+					if BNGetGameAccountInfo and toonID then
+						realmName = select(4, BNGetGameAccountInfo(toonID))
+					end
+					local name = MailNameFor(toonName, realmName)
+					local tag = presenceName or (battleTag and strsplit("#", battleTag)) or ""
+					AddFriendEntry(seen, name, format("%s |cff82c5ff(%s)|r", FriendDisplayName(name), tag))
+				end
+			end
+		end
+	end
+
+	local numFriends = #sorttable
 	-- Sort the list
 	if numFriends > 0 and not ignoresortlocale[GetLocale()] then table.sort(sorttable) end
 
@@ -676,7 +786,7 @@ elseif PostyDDM_MENU_VALUE == "allalt" then
 			if numFriends > 0 and numFriends <= 25 then
 				for i = 1, numFriends do
 					local name = sorttable[i]
-					info.text = name
+					info.text = friendLabels[name] or name
 					info.func = Postal_BlackBook.SetSendMailName
 					info.arg1 = name
 					PostyDDM_AddButton(info, level)
@@ -869,9 +979,10 @@ elseif PostyDDM_MENU_VALUE == "allalt" then
 		elseif strfind(PostyDDM_MENU_VALUE, "fpart") then
 			local startIndex = tonumber(strmatch(PostyDDM_MENU_VALUE, "fpart(%d+)")) * 25 - 24
 			local endIndex = math.min(startIndex+24, numFriendsOnList)
+			Postal_BlackBook:SortAndCountNumFriends()
 			for i = startIndex, endIndex do
 				local name = sorttable[i]
-				info.text = name
+				info.text = friendLabels[name] or name
 				info.func = Postal_BlackBook.SetSendMailName
 				info.arg1 = name
 				PostyDDM_AddButton(info, level)

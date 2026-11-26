@@ -186,7 +186,10 @@ function Postal_Express:ContainerFrameItemButtonOnModifiedClick(bag, slot, butto
 				-- get info about the attachment
 				local itemName, itemID, itemTexture, stackCount, quality = GetSendMailItem(i)
 				if SendMailNameEditBox:GetText() ~= "" and texture == itemTexture and count == stackCount then
+					-- Le sujet est obligatoire : on le remplit avant d'envoyer.
+					Postal:UpdateSendSubject()
 					SendMailFrame_SendMail()
+					break
 				end
 			end
 		end

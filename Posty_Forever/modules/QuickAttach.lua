@@ -274,6 +274,27 @@ local TradeGoodsAllExclude = {
 	[4471] = true, -- Silex et amadou
 }
 
+-- Secourisme : bandages et anti-venins (classes "Fournitures generales" sur
+-- Forever). Les autres objets de soin (cataplasmes, garrots...) sont reconnus
+-- par leur effet "Utiliser" : un materiau d'artisanat n'en a pas.
+local FirstAidItems = {
+	[1251] = true, [2581] = true, [3530] = true, [3531] = true, [6450] = true,
+	[6451] = true, [8544] = true, [8545] = true, [14529] = true, [14530] = true,
+	[19066] = true, [19067] = true, [19068] = true, [20065] = true, [20066] = true,
+	[20067] = true, [20232] = true, [20234] = true, [20235] = true, [20237] = true,
+	[20243] = true, [20244] = true,
+	[6452] = true, [6453] = true, [19440] = true, -- Anti-venins
+}
+local GetItemSpellFn = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+
+-- Objet utilisable (secourisme, potions...) classe dans les Fournitures generales :
+-- jamais joint par les boutons "Fournitures generales" (tous) et "Autre".
+local function IsUsableNonMaterial(itemID)
+	if FirstAidItems[itemID] then return true end
+	if ForeverTradeGoods[itemID] then return false end
+	return GetItemSpellFn and GetItemSpellFn(itemID) ~= nil or false
+end
+
 -- Sous-classe d'un materiau telle que l'utilisent les boutons Forever
 local function GetForeverTradeGoodsSubclass(itemID, itemsubclassID)
 	if not itemsubclassID or itemsubclassID == 0 then
@@ -365,7 +386,11 @@ function Postal_QuickAttachLeftButtonClick(classID, subclassID)
 									itemsubclassID = GetForeverTradeGoodsSubclass(itemID, itemsubclassID)
 								end
 								if (itemsubclassID == subclassID or subclassID == -1) and not (classID == 2 and IsProfessionTool(itemID, itemclassID, itemsubclassID))
-									and not (Postal.WOWForever and classID == 7 and subclassID == -1 and TradeGoodsAllExclude[itemID]) then
+									and not (Postal.WOWForever and classID == 7 and subclassID == -1 and TradeGoodsAllExclude[itemID])
+									-- First aid and other usable items are not crafting materials
+									and not (Postal.WOWForever and classID == 7 and (subclassID == -1 or subclassID == 11) and IsUsableNonMaterial(itemID))
+									-- Enchanting mats have their own button: never attached by "Trade Goods" (all)
+									and not (Postal.WOWForever and classID == 7 and subclassID == -1 and GetForeverTradeGoodsSubclass(itemID, itemsubclassID) == 12) then
 										if SendMailNumberOfFreeSlots() > 0 then
 											if Postal.WOWBCClassic then
 												PickupContainerItem(bagID, slotIndex)

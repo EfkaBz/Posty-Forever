@@ -16,6 +16,7 @@ local defaults = {
 		},
 		OpenSpeed = 0.50,
 		ChatOutput = 1,
+		ConfirmStrangers = true,
 		Select = {
 			SpamChat = true,
 			KeepFreeSpace = 1,
@@ -225,6 +226,12 @@ function Postal:OnInitialize()
 	end)
 	Postal_ModuleMenuButton:SetScript("OnHide", Postal_DropDownMenu.HideMenu)
 
+	-- Le client ne remplit plus le sujet quand on joint un objet : on le fait nous-memes.
+	self:EnsureSendSubject()
+
+	-- Confirmation avant d'envoyer a quelqu'un d'inconnu (ni ami, ni guilde, ni reroll).
+	self:InstallSendConfirmation()
+
 	-- Create 7 buttons for mouseover on long subject lines
 	for i = 1, 7 do
 		local b = CreateFrame("Button", "PostalSubjectHover"..i, _G["MailItem"..i])
@@ -284,6 +291,72 @@ StaticPopupDialogs["POSTAL_RELOAD_LANGUAGE"] = {
 	whileDead = 1,
 	hideOnEscape = 1
 }
+
+-- Sujet automatique du courrier sortant ----------------------------------------
+-- Depuis un correctif du client, joindre un objet (clic droit, glisser-deposer,
+-- Alt-clic) ne remplit plus le champ Sujet, qui est obligatoire pour envoyer.
+-- On reproduit le comportement d'origine : sujet = nom du premier objet joint
+-- (avec la quantite), seulement si le sujet est vide ou s'il vient de nous.
+local lastAutoSubject
+
+local function GetAttachmentTitle()
+	if not GetSendMailItem then return nil end
+	for i = 1, (ATTACHMENTS_MAX_SEND or 12) do
+		local itemName, itemID, _, stackCount = GetSendMailItem(i)
+		if not itemName and GetSendMailItemLink then
+			local link = GetSendMailItemLink(i)
+			itemName = link and link:match("%[(.-)%]")
+		end
+		if not itemName and itemID and C_Item and C_Item.GetItemInfo then
+			itemName = C_Item.GetItemInfo(itemID)
+		end
+		if itemName and itemName ~= "" then
+			if stackCount and stackCount > 1 then
+				return itemName.." ("..stackCount..")"
+			end
+			return itemName
+		end
+	end
+	return nil
+end
+
+function Postal:UpdateSendSubject()
+	local box = SendMailSubjectEditBox
+	if not box then return end
+	local current = box:GetText() or ""
+	if current ~= "" and current ~= lastAutoSubject then return end
+	local title = GetAttachmentTitle()
+	if title then
+		if current ~= title then box:SetText(title) end
+		lastAutoSubject = title
+	elseif current ~= "" and current == lastAutoSubject then
+		-- Plus aucun objet joint : on retire le sujet qu'on avait mis.
+		box:SetText("")
+		lastAutoSubject = nil
+	end
+end
+
+function Postal:EnsureSendSubject()
+	if self.sendSubjectDriver then return end
+	local driver = CreateFrame("Frame")
+	self.sendSubjectDriver = driver
+	pcall(driver.RegisterEvent, driver, "MAIL_SEND_INFO_UPDATE")
+	pcall(driver.RegisterEvent, driver, "MAIL_SEND_SUCCESS")
+	driver:SetScript("OnEvent", function(_, event)
+		if event == "MAIL_SEND_SUCCESS" then
+			lastAutoSubject = nil
+			return
+		end
+		Postal:UpdateSendSubject()
+		-- Les infos de l'objet peuvent arriver une image plus tard.
+		if C_Timer and C_Timer.After then
+			C_Timer.After(0, function() Postal:UpdateSendSubject() end)
+		end
+	end)
+	if type(SendMailFrame_Update) == "function" then
+		hooksecurefunc("SendMailFrame_Update", function() Postal:UpdateSendSubject() end)
+	end
+end
 
 function Postal:OnProfileChanged(event, database, newProfileKey)
 	for name, module in self:IterateModules() do
@@ -455,6 +528,14 @@ function Postal.Menu(self, level)
 		info.text = L["Language"]
 		info.func = self.UncheckHack
 		info.value = "Language"
+		PostyDDM_AddButton(info, level)
+
+		wipe(info)
+		info.isNotRadio = 1
+		info.keepShownOnClick = 1
+		info.text = L["Confirm mail to unknown recipients"]
+		info.func = Postal.ToggleConfirmStrangers
+		info.checked = Postal.db.profile.ConfirmStrangers ~= false
 		PostyDDM_AddButton(info, level)
 
 		wipe(info)
@@ -837,4 +918,137 @@ function Postal:CountItemsAndMoney()
 		numGold = numGold + msgMoney
 	end
 	return numAttach, numGold
+end
+
+-- Confirmation d'envoi a un inconnu ---------------------------------------------
+-- Une faute de frappe dans le nom envoie le courrier (et ses objets) a un
+-- inconnu. Si le destinataire n'est ni un ami, ni un membre de la guilde, ni
+-- un de nos rerolls, on demande confirmation avant l'envoi. On intercepte
+-- SendMail lui-meme : bouton Envoyer, Alt-clic express, envoi avec or...
+
+-- Nom compare sans royaume, sans espaces autour, en minuscules.
+local function NormalizeMailName(name)
+	if type(name) ~= "string" then return nil end
+	name = strtrim(name)
+	if name == "" then return nil end
+	name = strsplit("-", name)
+	return strlower(strtrim(name))
+end
+
+local function AddKnown(set, name)
+	local n = NormalizeMailName(name)
+	if n then set[n] = true end
+end
+
+-- Liste des destinataires de confiance : soi-meme, rerolls, amis (jeu et
+-- Battle.net), guilde.
+function Postal:GetTrustedRecipients()
+	local set = {}
+	AddKnown(set, self:PlayerName())
+	AddKnown(set, UnitName("player"))
+
+	-- Rerolls (enregistres par le carnet d'adresses, meme desactive)
+	local BlackBook = self:GetModule("BlackBook", true)
+	if BlackBook and BlackBook.AddAlt then BlackBook:AddAlt() end
+	for _, entry in ipairs(self.db.global.BlackBook.alts) do
+		AddKnown(set, (strsplit("|", entry)))
+	end
+
+	-- Amis en jeu (connectes ou non)
+	if C_FriendList and C_FriendList.GetNumFriends then
+		for i = 1, (C_FriendList.GetNumFriends() or 0) do
+			local fi = C_FriendList.GetFriendInfoByIndex(i)
+			if fi then AddKnown(set, fi.name) end
+		end
+	elseif GetNumFriends then
+		for i = 1, (GetNumFriends() or 0) do AddKnown(set, (GetFriendInfo(i))) end
+	end
+
+	-- Amis Battle.net : leurs personnages actuellement en jeu
+	if BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendAccountInfo then
+		for i = 1, (BNGetNumFriends() or 0) do
+			local acc = C_BattleNet.GetFriendAccountInfo(i)
+			if acc then
+				local numGame = C_BattleNet.GetFriendNumGameAccounts and C_BattleNet.GetFriendNumGameAccounts(i) or 0
+				for j = 1, numGame do
+					local g = C_BattleNet.GetFriendGameAccountInfo(i, j)
+					if g then AddKnown(set, g.characterName) end
+				end
+				if acc.gameAccountInfo then AddKnown(set, acc.gameAccountInfo.characterName) end
+			end
+		end
+	end
+
+	-- Guilde (hors ligne compris)
+	if IsInGuild() and GetNumGuildMembers then
+		for i = 1, (GetNumGuildMembers() or 0) do
+			AddKnown(set, (GetGuildRosterInfo(i)))
+		end
+	end
+	return set
+end
+
+function Postal:IsTrustedRecipient(name)
+	local n = NormalizeMailName(name)
+	if not n then return true end
+	return self:GetTrustedRecipients()[n] and true or false
+end
+
+-- Demande au serveur des listes d'amis et de guilde a jour a l'ouverture du
+-- courrier, pour que la verification ne parte pas de donnees vides.
+function Postal:RefreshTrustedLists()
+	if C_FriendList and C_FriendList.ShowFriends then pcall(C_FriendList.ShowFriends) end
+	if IsInGuild() then
+		if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster)
+		elseif GuildRoster then pcall(GuildRoster) end
+	end
+end
+
+local pendingSend
+
+StaticPopupDialogs["POSTAL_CONFIRM_STRANGER"] = {
+	text = "%s",
+	button1 = L["Send anyway"],
+	button2 = CANCEL,
+	OnAccept = function()
+		local args = pendingSend
+		pendingSend = nil
+		if args and Postal.OriginalSendMail then
+			Postal.OriginalSendMail(unpack(args, 1, args.n))
+		end
+	end,
+	OnCancel = function()
+		pendingSend = nil
+		-- Le jeu desactive le bouton Envoyer avant d'envoyer : on le reactive.
+		if SendMailMailButton then SendMailMailButton:Enable() end
+		if SendMailFrame_CanSend then pcall(SendMailFrame_CanSend) end
+	end,
+	timeout = 0,
+	whileDead = 1,
+	hideOnEscape = 1,
+	showAlert = 1,
+}
+
+function Postal:InstallSendConfirmation()
+	if self.OriginalSendMail or type(SendMail) ~= "function" then return end
+	self.OriginalSendMail = SendMail
+	SendMail = function(recipient, ...)
+		if Postal.db.profile.ConfirmStrangers == false or Postal:IsTrustedRecipient(recipient) then
+			return Postal.OriginalSendMail(recipient, ...)
+		end
+		pendingSend = { n = select("#", ...) + 1, recipient, ... }
+		local text = format(L["%s is not your friend, a member of your guild or one of your alts.\n\nSend this mail anyway?"],
+			"|cffffd200"..strtrim(recipient).."|r")
+		StaticPopupDialogs["POSTAL_CONFIRM_STRANGER"].button1 = L["Send anyway"]
+		StaticPopup_Show("POSTAL_CONFIRM_STRANGER", text)
+	end
+	MailFrame:HookScript("OnShow", function() Postal:RefreshTrustedLists() end)
+	MailFrame:HookScript("OnHide", function()
+		pendingSend = nil
+		StaticPopup_Hide("POSTAL_CONFIRM_STRANGER")
+	end)
+end
+
+function Postal.ToggleConfirmStrangers(dropdownbutton, arg1, arg2, checked)
+	Postal.db.profile.ConfirmStrangers = checked
 end
