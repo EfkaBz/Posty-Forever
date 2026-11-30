@@ -417,8 +417,6 @@ function Postal_Select:ProcessNext()
 			if attachIndex > 0 and (lootFlag or not invFull) then
 				-- If there's attachments, take the item
 				--Postal:Print("Getting Item from Message "..mailIndex..", "..attachIndex)
-				TakeInboxItem(mailIndex, attachIndex)
-
 				lastNumAttach, lastNumGold = Postal:CountItemsAndMoney()
 				wait = true
 				-- Find next attachment index backwards
@@ -426,8 +424,9 @@ function Postal_Select:ProcessNext()
 				while not GetInboxItemLink(mailIndex, attachIndex2) and attachIndex2 > 0 do
 					attachIndex2 = attachIndex2 - 1
 				end
-				if attachIndex2 == 0 and msgMoney == 0 then lastItem = true end
+				lastItem = (attachIndex2 == 0 and msgMoney == 0)
 
+				TakeInboxItem(mailIndex, attachIndex)
 				updateFrame:Show()
 			elseif msgMoney > 0 then
 				-- No attachments, but there is money
@@ -570,13 +569,20 @@ function Postal_Select:Reset(event, ...)
 	if InboxTooMuchMail then InboxTooMuchMail.Show = printTooMuchMail end
 end
 
-function Postal_Select:UI_ERROR_MESSAGE(event, error_message)
-	if error_message == ERR_INV_FULL then
+function Postal_Select:UI_ERROR_MESSAGE(event, errorType, errorMessage)
+	if not wait then return end
+	local msg = errorMessage or errorType
+	if msg == ERR_INV_FULL or (LE_GAME_ERR_INV_FULL and errorType == LE_GAME_ERR_INV_FULL) then
 		invFull = true
 		wait = false
-	elseif error_message == ERR_ITEM_MAX_COUNT then
+		lastItem = false
+	elseif msg == ERR_ITEM_MAX_COUNT
+		or (LE_GAME_ERR_ITEM_MAX_COUNT and errorType == LE_GAME_ERR_ITEM_MAX_COUNT)
+		or (LE_GAME_ERR_ITEM_MAX_LIMIT_CATEGORY_COUNT_EXCEEDED_IS and errorType == LE_GAME_ERR_ITEM_MAX_LIMIT_CATEGORY_COUNT_EXCEEDED_IS) then
 		attachIndex = attachIndex - 1
 		wait = false
+		lastItem = false
+		skipFlag = true
 	end
 end
 
