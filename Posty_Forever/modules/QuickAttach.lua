@@ -19,6 +19,7 @@ local function SetQAButtonGameTooltip(button, toolTip)
 	button:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
 		GameTooltip:SetText(toolTip,1,1,1,1,true)
+		GameTooltip:AddLine(L["Drop an item here to exclude it from Quick Attach."], 0.6, 0.6, 0.6, true)
 		GameTooltip:Show()
 	end)
 	button:SetScript("OnLeave", function()
@@ -44,7 +45,12 @@ local function CreateQAButton(name, texture, classID, subclassID, toolTip)
 	end
 	TempButton:SetPoint("TOPLEFT", "MailFrame", "TOPRIGHT", ofsxBase + (buttonWidth + 2) * QAButtonCol, ofsyBase - (buttonHeight + ofsyGap) * QAButtonPos)
 	TempButton:RegisterForClicks("AnyUp")
-	TempButton:SetScript("OnClick", function(self, button, down) Postal_QuickAttachButtonClick(button, classID, subclassID) end)
+	TempButton:SetScript("OnClick", function(self, button, down)
+		-- Objet tenu par le curseur : on l'ajoute a la liste d'exclusion
+		if Postal_QuickAttachExcludeCursorItem() then return end
+		Postal_QuickAttachButtonClick(button, classID, subclassID)
+	end)
+	TempButton:SetScript("OnReceiveDrag", function() Postal_QuickAttachExcludeCursorItem() end)
 	TempButton:SetFrameLevel(TempButton:GetFrameLevel() + 1)
 	QAButtonCharName = Postal_QuickAttachGetQAButtonCharName(classID, subclassID)
 	if QAButtonCharName ~= "" then toolTip = toolTip.."\n"..L["Default recipient:"].." "..QAButtonCharName end
@@ -303,6 +309,55 @@ local function GetForeverTradeGoodsSubclass(itemID, itemsubclassID)
 	return ForeverSubclassRemap[itemsubclassID] or itemsubclassID
 end
 
+-- Outils classes "Fournitures generales / Pieces" : jamais joints par defaut
+local DefaultExcluded = {
+	[10498] = true, -- Micro-ajusteur gyromatique
+	[6219] = true,  -- Cle plate
+}
+
+-- Liste d'exclusion du joueur (commune a tous ses personnages)
+local function GetExcludeList()
+	local g = Postal.db.global
+	g.QuickAttachExclude = g.QuickAttachExclude or {}
+	return g.QuickAttachExclude
+end
+
+local function IsExcluded(itemID)
+	local v = GetExcludeList()[itemID]
+	if v ~= nil then return v and true or false end -- false = defaut retire par le joueur
+	return DefaultExcluded[itemID] or false
+end
+
+local function ItemLabel(itemID)
+	local _, link = C_Item.GetItemInfo(itemID)
+	return link or ("item:"..itemID)
+end
+
+local function SetExcluded(itemID, excluded)
+	local list = GetExcludeList()
+	if DefaultExcluded[itemID] then
+		if excluded then list[itemID] = nil else list[itemID] = false end
+	else
+		list[itemID] = excluded and true or nil
+	end
+	Postal:Print(format(excluded and L["%s will no longer be attached by Quick Attach."]
+		or L["%s can be attached by Quick Attach again."], ItemLabel(itemID)))
+end
+
+-- Depose sur un bouton : l'objet du curseur rejoint la liste d'exclusion
+function Postal_QuickAttachExcludeCursorItem()
+	local kind, itemID = GetCursorInfo()
+	if kind ~= "item" or not itemID then return false end
+	ClearCursor()
+	if not IsExcluded(itemID) then SetExcluded(itemID, true) end
+	return true
+end
+
+function Postal_QuickAttach.RemoveExcluded(dropdownbutton, itemID)
+	SetExcluded(itemID, false)
+	PostyDDM_Close()
+end
+
 local function IsProfessionTool(itemID, classID, subclassID)
 	if ProfessionTools[itemID] then return true end
 	-- Cannes a peche (sous-classe 20)
@@ -376,6 +431,7 @@ function Postal_QuickAttachLeftButtonClick(classID, subclassID)
 							itemID = nil
 						end
 					end
+					if itemID and IsExcluded(itemID) then itemID = nil end
 					if itemID then
 						bindType = select(14, C_Item.GetItemInfo(itemID))
 						if bindType ~= 	LE_ITEM_BIND_ON_ACQUIRE then
@@ -543,5 +599,41 @@ function Postal_QuickAttach.ModuleMenu(self, level)
 			info.checked = Postal.db.profile.QuickAttach.EnableBag5
 			PostyDDM_AddButton(info, level)
 		end
+
+		wipe(info)
+		info.notCheckable = 1
+		info.keepShownOnClick = 1
+		info.hasArrow = 1
+		info.func = self.UncheckHack
+		info.text = L["Excluded items"]
+		info.value = "QuickAttachExclude"
+		PostyDDM_AddButton(info, level)
+
+	elseif level == 2 + self.levelAdjust and PostyDDM_MENU_VALUE == "QuickAttachExclude" then
+		info.notCheckable = 1
+		local ids = {}
+		local list = GetExcludeList()
+		for id in pairs(DefaultExcluded) do if list[id] ~= false then ids[#ids + 1] = id end end
+		for id, v in pairs(list) do if v == true then ids[#ids + 1] = id end end
+		table.sort(ids)
+		for _, id in ipairs(ids) do
+			local name, _, _, _, _, _, _, _, _, icon = C_Item.GetItemInfo(id)
+			info.text = (icon and ("|T"..icon..":14|t ") or "")..(name or ("item:"..id))
+			info.icon = nil
+			info.func = Postal_QuickAttach.RemoveExcluded
+			info.arg1 = id
+			info.tooltipTitle = REMOVE
+			info.tooltipOnButton = 1
+			PostyDDM_AddButton(info, level)
+		end
+		wipe(info)
+		info.notCheckable = 1
+		info.disabled = 1
+		if #ids == 0 then
+			info.text = L["No excluded items"]
+			PostyDDM_AddButton(info, level)
+		end
+		info.text = L["Drop an item on a Quick Attach button to exclude it."]
+		PostyDDM_AddButton(info, level)
 	end
 end

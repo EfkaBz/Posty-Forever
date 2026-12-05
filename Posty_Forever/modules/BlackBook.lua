@@ -686,7 +686,7 @@ function Postal_BlackBook.BlackBookMenu(self, level)
 					local p, r, f, l, c = strsplit("|", db[i])
 					if l and c then
 						local clr = CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[c] or RAID_CLASS_COLORS[c] or HIGHLIGHT_FONT_COLOR
-						info.text = format("%s |cff%.2x%.2x%.2x(%s)|r", p, clr.r*255, clr.g*255, clr.b*255, Postal_BlackBook.LevelClass(l, c))
+						info.text = format("|cff%.2x%.2x%.2x%s (%s)|r", clr.r*255, clr.g*255, clr.b*255, p, Postal_BlackBook.LevelClass(l, c))
 					else
 						info.text = p
 					end
@@ -740,7 +740,7 @@ elseif PostyDDM_MENU_VALUE == "allalt" then
 					if (pr ~= plre ) then
 						if l and c then
 							local clr = CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[c] or RAID_CLASS_COLORS[c] or HIGHLIGHT_FONT_COLOR
-							info.text = format("%s |cff%.2x%.2x%.2x(%s)|r", Postal_BlackBook.AltLabel(p, r, f), clr.r*255, clr.g*255, clr.b*255, Postal_BlackBook.LevelClass(l, c))
+							info.text = format("|cff%.2x%.2x%.2x%s (%s)|r", clr.r*255, clr.g*255, clr.b*255, Postal_BlackBook.AltLabel(p, r, f), Postal_BlackBook.LevelClass(l, c))
 						else
 							info.text = Postal_BlackBook.AltLabel(p, r, f)
 						end
@@ -855,7 +855,7 @@ elseif PostyDDM_MENU_VALUE == "allalt" then
 					end
 					if l and c then
 						local clr = CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[c] or RAID_CLASS_COLORS[c] or HIGHLIGHT_FONT_COLOR
-						info.text = format("%s |cff%.2x%.2x%.2x(%s)|r", p, clr.r*255, clr.g*255, clr.b*255, Postal_BlackBook.LevelClass(l, c))
+						info.text = format("|cff%.2x%.2x%.2x%s (%s)|r", clr.r*255, clr.g*255, clr.b*255, p, Postal_BlackBook.LevelClass(l, c))
 					else
 						info.text = p
 					end
@@ -875,7 +875,7 @@ elseif PostyDDM_MENU_VALUE == "allalt" then
 					p = all and p.."-"..r or p
 					if l and c then
 						local clr = CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[c] or RAID_CLASS_COLORS[c] or HIGHLIGHT_FONT_COLOR
-						info.text = format("%s |cff%.2x%.2x%.2x(%s)|r", p, clr.r*255, clr.g*255, clr.b*255, Postal_BlackBook.LevelClass(l, c))
+						info.text = format("|cff%.2x%.2x%.2x%s (%s)|r", clr.r*255, clr.g*255, clr.b*255, p, Postal_BlackBook.LevelClass(l, c))
 					else
 						info.text = p
 					end
@@ -898,7 +898,7 @@ elseif PostyDDM_MENU_VALUE == "allalt" then
 					p = all and Postal_BlackBook.AltLabel(p, r, f) or p
 					if l and c then
 						local clr = CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[c] or RAID_CLASS_COLORS[c] or HIGHLIGHT_FONT_COLOR
-						info.text = format("%s |cff%.2x%.2x%.2x(%s)|r", p, clr.r*255, clr.g*255, clr.b*255, Postal_BlackBook.LevelClass(l, c))
+						info.text = format("|cff%.2x%.2x%.2x%s (%s)|r", clr.r*255, clr.g*255, clr.b*255, p, Postal_BlackBook.LevelClass(l, c))
 					else
 						info.text = p
 					end
@@ -919,7 +919,7 @@ elseif PostyDDM_MENU_VALUE == "allalt" then
 				if (pr ~= plre ) then
 					if l and c then
 						local clr = CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[c] or RAID_CLASS_COLORS[c] or HIGHLIGHT_FONT_COLOR
-						info.text = format("%s |cff%.2x%.2x%.2x(%s)|r", p, clr.r*255, clr.g*255, clr.b*255, Postal_BlackBook.LevelClass(l, c))
+						info.text = format("|cff%.2x%.2x%.2x%s (%s)|r", clr.r*255, clr.g*255, clr.b*255, p, Postal_BlackBook.LevelClass(l, c))
 					else
 						info.text = p
 					end
@@ -953,7 +953,7 @@ elseif PostyDDM_MENU_VALUE == "allalt" then
 				if (pr ~= plre ) then
 					if l and c then
 						local clr = CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[c] or RAID_CLASS_COLORS[c] or HIGHLIGHT_FONT_COLOR
-						info.text = format("%s |cff%.2x%.2x%.2x(%s)|r", Postal_BlackBook.AltLabel(p, r, f), clr.r*255, clr.g*255, clr.b*255, Postal_BlackBook.LevelClass(l, c))
+						info.text = format("|cff%.2x%.2x%.2x%s (%s)|r", clr.r*255, clr.g*255, clr.b*255, Postal_BlackBook.AltLabel(p, r, f), Postal_BlackBook.LevelClass(l, c))
 					else
 						info.text = Postal_BlackBook.AltLabel(p, r, f)
 					end

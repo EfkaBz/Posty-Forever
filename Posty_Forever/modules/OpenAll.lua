@@ -364,25 +364,26 @@ function Postal_OpenAll:ProcessNext()
 		if attachIndex > 0 and (lootFlag or not invFull) then
 			-- If there's attachments, take the item
 			--Postal:Print("Getting Item from Message "..mailIndex..", "..attachIndex)
+			-- L'etat est pose AVANT TakeInboxItem : UI_ERROR_MESSAGE (objet unique
+			-- deja possede, sacs pleins) peut arriver pendant l'appel, et ne doit
+			-- pas etre ecrase ensuite (sinon Ouvrir tout reste bloque "En cours").
 			lastNumAttach, lastNumGold = Postal:CountItemsAndMoney()
-			TakeInboxItem(mailIndex, attachIndex)
-
 			wait = true
 			-- Find next attachment index backwards
 			local attachIndex2 = attachIndex - 1
 			while not GetInboxItemLink(mailIndex, attachIndex2) and attachIndex2 > 0 do
 				attachIndex2 = attachIndex2 - 1
 			end
-			if attachIndex2 == 0 and msgMoney == 0 then lastItem = true end
+			lastItem = (attachIndex2 == 0 and msgMoney == 0)
 
+			TakeInboxItem(mailIndex, attachIndex)
 			updateFrame:Show()
 		elseif msgMoney > 0 then
 			-- No attachments, but there is money
 			--Postal:Print("Getting Gold from Message "..mailIndex)
 			lastNumAttach, lastNumGold = Postal:CountItemsAndMoney()
-			TakeInboxMoney(mailIndex)
-
 			wait = true
+			TakeInboxMoney(mailIndex)
 
 			updateFrame.lootingMoney = true
 			updateFrame:Show()
@@ -429,13 +430,19 @@ function Postal_OpenAll:Reset(event)
 	end
 end
 
-function Postal_OpenAll:UI_ERROR_MESSAGE(event, error_message)
-	if error_message == ERR_INV_FULL then
+function Postal_OpenAll:UI_ERROR_MESSAGE(event, errorType, errorMessage)
+	if not wait then return end
+	local err = Postal:ClassifyLootError(errorType, errorMessage)
+	if err == "full" then
 		invFull = true
 		wait = false
-	elseif error_message == ERR_ITEM_MAX_COUNT then
+		lastItem = false
+	elseif err == "unique" then
+		-- Objet unique deja dans les sacs : on le laisse et on passe au suivant.
 		attachIndex = attachIndex - 1
 		wait = false
+		lastItem = false
+		skipFlag = true
 	end
 end
 

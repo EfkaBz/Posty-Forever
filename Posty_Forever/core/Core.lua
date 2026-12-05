@@ -69,6 +69,10 @@ local defaults = {
 		},
 	},
 	global = {
+		-- Destinataires confirmes ("Envoyer quand meme") et personnages vus
+		-- des amis Battle.net : on ne redemande plus pour eux.
+		TrustedRecipients = {},
+		BNetChars = {},
 		BlackBook = {
 			alts = {},
 		EnableDefault = false,
@@ -178,13 +182,29 @@ function Postal:OnInitialize()
 	-- donne que le prenom. "Daeler Backbi" et "Daeler Backbï" partageaient donc
 	-- le meme profil (et le meme dernier destinataire). On force un profil
 	-- par personnage, avec son nom complet.
-	if not EnableDefault then
-		local charProfile = self:PlayerName() .. " - " .. (GetRealmName() or "")
-		if self.db:GetCurrentProfile() ~= charProfile then
-			self.db:SetProfile(charProfile)
+	-- Le profil choisi est memorise par personnage (nom complet) : avant, on
+	-- revenait de force au profil du personnage a chaque connexion, ce qui
+	-- annulait le choix d'un profil partage.
+	local charKey = self:PlayerName() .. " - " .. (GetRealmName() or "")
+	self.db.global.CharProfiles = self.db.global.CharProfiles or {}
+	local wanted = self.db.global.CharProfiles[charKey]
+	if wanted then
+		local exists = false
+		for _, p in ipairs(self.db:GetProfiles({})) do
+			if p == wanted then exists = true break end
 		end
+		if not exists then wanted = nil end
 	end
-	self.db.RegisterCallback(self, "OnProfileChanged", "OnProfileChanged")
+	wanted = wanted or (EnableDefault and "Default" or charKey)
+	if self.db:GetCurrentProfile() ~= wanted then
+		self.db:SetProfile(wanted)
+	end
+	self.charProfileKey = charKey
+	self.db.global.CharProfiles[charKey] = wanted
+	self.db.RegisterCallback(self, "OnProfileChanged", function(event, database, newProfileKey)
+		if newProfileKey then Postal.db.global.CharProfiles[charKey] = newProfileKey end
+		Postal:OnProfileChanged(event, database, newProfileKey)
+	end)
 	self.db.RegisterCallback(self, "OnProfileCopied", "OnProfileChanged")
 	self.db.RegisterCallback(self, "OnProfileReset", "OnProfileChanged")
 
@@ -200,6 +220,11 @@ function Postal:OnInitialize()
 		end
 	end
 
+	-- Personnages des amis Battle.net, memorises pour la confirmation d'envoi
+	pcall(self.RegisterEvent, self, "BN_FRIEND_INFO_CHANGED")
+	pcall(self.RegisterEvent, self, "BN_CONNECTED", "BN_FRIEND_INFO_CHANGED")
+	pcall(self.RegisterEvent, self, "PLAYER_ENTERING_WORLD", "BN_FRIEND_INFO_CHANGED")
+
 	-- Register events
 	if Postal.WOWBCClassic then
 		self:RegisterEvent("MAIL_CLOSED")
@@ -213,8 +238,16 @@ function Postal:OnInitialize()
 	Postal_ModuleMenuButton:SetHeight(25)
 	Postal_ModuleMenuButton:SetPoint("TOPRIGHT", -22, 2)
 	if Postal.WOWRetail then Postal_ModuleMenuButton:SetFrameLevel(501) end -- Seems like a Blizzard bug to need this to make Postal menu visible.
+	-- Forever : la barre de titre de la fenetre du courrier (et certains
+	-- addons) passait par-dessus le bouton, qui ne repondait que sur un coin.
+	-- On le place au-dessus et on elargit un peu sa zone de clic.
+	Postal_ModuleMenuButton:SetFrameStrata("HIGH")
+	Postal_ModuleMenuButton:SetToplevel(true)
+	Postal_ModuleMenuButton:SetHitRectInsets(-3, -3, -3, -3)
 	Postal_ModuleMenuButton:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
-	Postal_ModuleMenuButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Round")
+	Postal_ModuleMenuButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Round", "ADD")
+	local hl = Postal_ModuleMenuButton:GetHighlightTexture()
+	if hl then hl:ClearAllPoints() hl:SetAllPoints(Postal_ModuleMenuButton) end
 	Postal_ModuleMenuButton:SetDisabledTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Disabled")
 	Postal_ModuleMenuButton:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Down")
 	Postal_ModuleMenuButton:SetScript("OnClick", function(self, button, down)
@@ -920,6 +953,25 @@ function Postal:CountItemsAndMoney()
 	return numAttach, numGold
 end
 
+-- Erreurs pendant la prise d'objets du courrier. Sur Forever (moteur 12.x),
+-- UI_ERROR_MESSAGE passe (errorType, message) et non plus le seul message.
+-- Renvoie "full" (sacs pleins), "unique" (objet unique deja possede) ou nil.
+function Postal:ClassifyLootError(errorType, errorMessage)
+	local msg = errorMessage
+	if type(msg) ~= "string" and type(errorType) == "string" then msg = errorType end
+	local typ = type(errorType) == "number" and errorType or nil
+	local function is(const) return typ and const and typ == const end
+	if (msg and msg == ERR_INV_FULL) or is(LE_GAME_ERR_INV_FULL) then
+		return "full"
+	end
+	if (msg and msg == ERR_ITEM_MAX_COUNT)
+		or is(LE_GAME_ERR_ITEM_MAX_COUNT)
+		or is(LE_GAME_ERR_ITEM_MAX_LIMIT_CATEGORY_COUNT_EXCEEDED_IS) then
+		return "unique"
+	end
+	return nil
+end
+
 -- Confirmation d'envoi a un inconnu ---------------------------------------------
 -- Une faute de frappe dans le nom envoie le courrier (et ses objets) a un
 -- inconnu. Si le destinataire n'est ni un ami, ni un membre de la guilde, ni
@@ -964,20 +1016,11 @@ function Postal:GetTrustedRecipients()
 		for i = 1, (GetNumFriends() or 0) do AddKnown(set, (GetFriendInfo(i))) end
 	end
 
-	-- Amis Battle.net : leurs personnages actuellement en jeu
-	if BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendAccountInfo then
-		for i = 1, (BNGetNumFriends() or 0) do
-			local acc = C_BattleNet.GetFriendAccountInfo(i)
-			if acc then
-				local numGame = C_BattleNet.GetFriendNumGameAccounts and C_BattleNet.GetFriendNumGameAccounts(i) or 0
-				for j = 1, numGame do
-					local g = C_BattleNet.GetFriendGameAccountInfo(i, j)
-					if g then AddKnown(set, g.characterName) end
-				end
-				if acc.gameAccountInfo then AddKnown(set, acc.gameAccountInfo.characterName) end
-			end
-		end
-	end
+	self:ScanBNetFriends()
+	for n in pairs(self.db.global.BNetChars) do set[n] = true end
+
+	-- Destinataires deja confirmes avec "Envoyer quand meme"
+	for n in pairs(self.db.global.TrustedRecipients) do set[n] = true end
 
 	-- Guilde (hors ligne compris)
 	if IsInGuild() and GetNumGuildMembers then
@@ -988,10 +1031,60 @@ function Postal:GetTrustedRecipients()
 	return set
 end
 
+-- Amis Battle.net : l'API ne donne que le personnage joue en ce moment. On
+-- garde en memoire chaque personnage vu (connexion, changement d'etat d'un
+-- ami), pour le reconnaitre aussi quand l'ami est deconnecte ou sur un autre.
+function Postal:ScanBNetFriends()
+	local bnetChars = self.db.global.BNetChars
+	local function AddBNet(name)
+		local n = NormalizeMailName(name)
+		if n then bnetChars[n] = true end
+	end
+	if BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendAccountInfo then
+		for i = 1, (BNGetNumFriends() or 0) do
+			local acc = C_BattleNet.GetFriendAccountInfo(i)
+			if acc then
+				local numGame = C_BattleNet.GetFriendNumGameAccounts and C_BattleNet.GetFriendNumGameAccounts(i) or 0
+				for j = 1, numGame do
+					local g = C_BattleNet.GetFriendGameAccountInfo(i, j)
+					if g and (not g.clientProgram or g.clientProgram == BNET_CLIENT_WOW) then AddBNet(g.characterName) end
+				end
+				local g = acc.gameAccountInfo
+				if g and (not g.clientProgram or g.clientProgram == BNET_CLIENT_WOW) then AddBNet(g.characterName) end
+			end
+		end
+	elseif BNGetNumFriends and BNGetFriendInfo then
+		for i = 1, (BNGetNumFriends() or 0) do
+			local _, _, _, _, toonName, _, client = BNGetFriendInfo(i)
+			if client == BNET_CLIENT_WOW then AddBNet(toonName) end
+		end
+	end
+end
+
+function Postal:BN_FRIEND_INFO_CHANGED()
+	if self.bnetScanPending then return end
+	self.bnetScanPending = true
+	C_Timer.After(2, function()
+		Postal.bnetScanPending = nil
+		Postal:ScanBNetFriends()
+	end)
+end
+
 function Postal:IsTrustedRecipient(name)
 	local n = NormalizeMailName(name)
 	if not n then return true end
-	return self:GetTrustedRecipients()[n] and true or false
+	local set = self:GetTrustedRecipients()
+	if set[n] then return true end
+	-- Forever : "Prenom Nom". Battle.net peut ne donner que le prenom du
+	-- personnage : on accepte alors le prenom seul d'un ami Battle.net.
+	local first = strmatch(n, "^(%S+)%s")
+	if first and self.db.global.BNetChars[first] then return true end
+	return false
+end
+
+function Postal:RememberTrustedRecipient(name)
+	local n = NormalizeMailName(name)
+	if n then self.db.global.TrustedRecipients[n] = true end
 end
 
 -- Demande au serveur des listes d'amis et de guilde a jour a l'ouverture du
@@ -1014,6 +1107,8 @@ StaticPopupDialogs["POSTAL_CONFIRM_STRANGER"] = {
 		local args = pendingSend
 		pendingSend = nil
 		if args and Postal.OriginalSendMail then
+			-- Confirme une fois : on ne redemandera plus pour ce destinataire.
+			Postal:RememberTrustedRecipient(args[1])
 			Postal.OriginalSendMail(unpack(args, 1, args.n))
 		end
 	end,

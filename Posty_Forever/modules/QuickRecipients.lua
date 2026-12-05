@@ -236,7 +236,13 @@ function QR:Refresh()
 		end
 		b.entry = e
 		SetIcon(b, e.class)
-		b:SetText(e.name)
+		-- Nom a la couleur de sa classe (lisible d'un coup d'oeil)
+		if e.class and (CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[e.class] or RAID_CLASS_COLORS[e.class]) then
+			local c = ClassColor(e.class)
+			b:SetText(format("|cff%.2x%.2x%.2x%s|r", c.r * 255, c.g * 255, c.b * 255, e.name))
+		else
+			b:SetText(e.name)
+		end
 		b:Show()
 	end
 	for i = #entries + 1, #buttons do
