@@ -57,8 +57,14 @@ function Postal_BlackBook:OnEnable()
 	local db = Postal.db.profile.BlackBook
 
 	if SendMailNameEditBox.SetHistoryLines then SendMailNameEditBox:SetHistoryLines(15) end
-	if SendMailFrame_Reset then self:RawHook("SendMailFrame_Reset", true) end
-	if MailFrameTab_OnClick then self:RawHook("MailFrameTab_OnClick", true) end
+	-- Post-hooks securises : remplacer SendMailFrame_Reset et
+	-- MailFrameTab_OnClick (RawHook) contaminait les onglets du courrier, et la
+	-- barre d'action manette de Blizzard levait ADDON_ACTION_FORBIDDEN
+	-- (SetPreferredGamepadInteractTarget). Le destinataire est maintenant
+	-- note a l'envoi (SendMail), puis remis apres la remise a zero.
+	if SendMail then self:SecureHook("SendMail", "OnSendMail") end
+	if SendMailFrame_Reset then self:SecureHook("SendMailFrame_Reset") end
+	if MailFrameTab_OnClick then self:SecureHook("MailFrameTab_OnClick") end
 	if db.UseAutoComplete then
 		self:RawHookScript(SendMailNameEditBox, "OnChar")
 	end
@@ -218,14 +224,15 @@ function Postal_BlackBook.DeleteAlt(dropdownbutton, arg1, arg2, checked)
 end
 
 -- Only called on a mail that is sent successfully
-function Postal_BlackBook:SendMailFrame_Reset()
-	local name = strtrim(SendMailNameEditBox:GetText())
-	if name == "" then return self.hooks["SendMailFrame_Reset"]() end
-	SendMailNameEditBox:AddHistoryLine(name)
+function Postal_BlackBook:OnSendMail(recipient)
+	local name = strtrim(recipient or "")
+	if name == "" then return end
+	if SendMailNameEditBox.AddHistoryLine then SendMailNameEditBox:AddHistoryLine(name) end
+	self.pendingRefill = name
 
 	local realm = GetRealmName()
 	local faction = UnitFactionGroup("player")
-	if not realm or not faction then return self.hooks["SendMailFrame_Reset"]() end
+	if not realm or not faction then return end
 
 	local namestring = ("%s|%s|%s"):format(name, realm, faction)
 	local db = Postal.db.profile.BlackBook.recent
@@ -236,12 +243,15 @@ function Postal_BlackBook:SendMailFrame_Reset()
 	for k = #db, 21, -1 do
 		tremove(db, k)
 	end
-	local a, b, c = self.hooks["SendMailFrame_Reset"]()
-	if Postal.db.profile.BlackBook.AutoFill then
+end
+
+function Postal_BlackBook:SendMailFrame_Reset()
+	local name = self.pendingRefill
+	self.pendingRefill = nil
+	if name and Postal.db.profile.BlackBook.AutoFill then
 		SendMailNameEditBox:SetText(name)
 		SendMailNameEditBox:HighlightText()
 	end
-	return a, b, c
 end
 
 function Postal_BlackBook.ClearRecent(dropdownbutton, arg1, arg2, checked)
@@ -250,7 +260,7 @@ function Postal_BlackBook.ClearRecent(dropdownbutton, arg1, arg2, checked)
 end
 
 function Postal_BlackBook:MailFrameTab_OnClick(button, tab)
-	self.hooks["MailFrameTab_OnClick"](button, tab)
+	if not tab and button and button.GetID then tab = button:GetID() end
 	if Postal.db.profile.BlackBook.AutoFill and tab == 2 then
 		local realm = GetRealmName()
 		local faction = UnitFactionGroup("player")

@@ -880,18 +880,35 @@ function Postal:RegionalRealm()
 end
 
 -- Disable Inbox Clicks
-local function noop() end
+-- Remplacer InboxFrame_OnClick (RawHook) contaminait tout clic sur un
+-- courrier : l'ouverture du courrier tournait en code d'addon, et la barre
+-- d'action manette de Blizzard levait ADDON_ACTION_FORBIDDEN
+-- (SetPreferredGamepadInteractTarget). On pose donc un cache transparent,
+-- a nous, par-dessus les courriers : il avale les clics, sans toucher au code
+-- de Blizzard.
+local inboxBlocker
 function Postal:DisableInbox(disable)
+	if not inboxBlocker and InboxFrame and MailItem1 and MailItem7 then
+		inboxBlocker = CreateFrame("Frame", nil, InboxFrame)
+		inboxBlocker:SetPoint("TOPLEFT", MailItem1, "TOPLEFT")
+		inboxBlocker:SetPoint("BOTTOMRIGHT", MailItem7, "BOTTOMRIGHT")
+		inboxBlocker:SetFrameLevel(MailItem1:GetFrameLevel() + 20)
+		inboxBlocker:EnableMouse(true)
+		if inboxBlocker.SetMouseMotionEnabled then inboxBlocker:SetMouseMotionEnabled(false) end
+		inboxBlocker:Hide()
+	end
 	if disable then
-		if not self:IsHooked("InboxFrame_OnClick") then
-			self:RawHook("InboxFrame_OnClick", noop, true)
+		if not self.inboxDisabled then
+			self.inboxDisabled = true
+			if inboxBlocker then inboxBlocker:Show() end
 			for i = 1, 7 do
 				_G["MailItem" .. i .. "ButtonIcon"]:SetDesaturated(true)
 			end
 		end
 	else
-		if self:IsHooked("InboxFrame_OnClick") then
-			self:Unhook("InboxFrame_OnClick")
+		if self.inboxDisabled then
+			self.inboxDisabled = nil
+			if inboxBlocker then inboxBlocker:Hide() end
 			for i = 1, 7 do
 				_G["MailItem" .. i .. "ButtonIcon"]:SetDesaturated(false)
 			end

@@ -69,12 +69,100 @@ function Postal_Express:Reset(event)
 	self:UnregisterEvent("PLAYER_LEAVING_WORLD")
 end
 
-function Postal_Express:OnEnable()
-	self:RawHook("InboxFrame_OnClick", true)
-	if InboxFrame_OnModifiedClick then
-		self:RawHook("InboxFrame_OnModifiedClick", "InboxFrame_OnClick", true) -- Eat all modified clicks too
+-- Clics express sur les courriers.
+-- Avant, InboxFrame_OnClick et InboxFrameItem_OnEnter etaient remplaces
+-- (RawHook) : chaque clic sur un courrier passait par le code de l'addon,
+-- l'ouverture du courrier etait contaminee et la barre d'action manette de
+-- Blizzard levait ADDON_ACTION_FORBIDDEN (SetPreferredGamepadInteractTarget).
+-- Desormais, le code de Blizzard n'est plus touche : des boutons a nous
+-- recouvrent les courriers SEULEMENT pendant que Maj ou Ctrl est enfonce ;
+-- sans modificateur, le clic va directement au bouton de Blizzard.
+local catchers = {}
+
+local function catcherOnClick(catcher)
+	local index = catcher.real and catcher.real.index
+	if not index then return end
+	if IsShiftKeyDown() then
+		local cod = select(6, GetInboxHeaderInfo(index))
+		if cod and cod <= 0 then
+			AutoLootMailItem(index)
+		end
+	elseif IsControlKeyDown() then
+		local wasReturned, _, canReply = select(10, GetInboxHeaderInfo(index))
+		if not wasReturned and canReply then
+			ReturnInboxItem(index)
+		end
 	end
-	self:RawHook("InboxFrameItem_OnEnter", true)
+end
+
+local function catcherOnEnter(catcher)
+	local real = catcher.real
+	if not real or not real.index then return end
+	if InboxFrameItem_OnEnter then
+		InboxFrameItem_OnEnter(real, false)
+	else
+		GameTooltip:SetOwner(real, "ANCHOR_RIGHT")
+	end
+	Postal_Express:InboxFrameItem_OnEnter(real)
+end
+
+local function catcherOnLeave()
+	GameTooltip:Hide()
+end
+
+function Postal_Express:UpdateCatchers()
+	local show = self.catchersActive and (IsShiftKeyDown() or IsControlKeyDown())
+	for i = 1, #catchers do
+		if show then catchers[i]:Show() else catchers[i]:Hide() end
+	end
+end
+
+function Postal_Express:MODIFIER_STATE_CHANGED()
+	self:UpdateCatchers()
+end
+
+function Postal_Express:CreateCatchers()
+	if #catchers > 0 then return end
+	for i = 1, 7 do
+		local real = _G["MailItem" .. i .. "Button"]
+		if real then
+			local c = CreateFrame("Button", nil, real)
+			c:SetAllPoints(real)
+			c:SetFrameLevel(real:GetFrameLevel() + 5)
+			c:RegisterForClicks("LeftButtonUp")
+			c.real = real
+			c:SetScript("OnClick", catcherOnClick)
+			c:SetScript("OnEnter", catcherOnEnter)
+			c:SetScript("OnLeave", catcherOnLeave)
+			c:Hide()
+			catchers[#catchers + 1] = c
+		end
+	end
+end
+
+function Postal_Express:MailItemButton_OnEnter(button)
+	if button and button.index and GameTooltip:IsOwned(button) then
+		self:InboxFrameItem_OnEnter(button)
+	end
+end
+
+function Postal_Express:OnDisable()
+	self.catchersActive = nil
+	self:UpdateCatchers()
+end
+
+function Postal_Express:OnEnable()
+	self:CreateCatchers()
+	-- Infobulle enrichie : post-hook, le script de Blizzard reste intact
+	-- (retire automatiquement quand le module est desactive).
+	for i = 1, #catchers do
+		if not self:IsHooked(catchers[i].real, "OnEnter") then
+			self:HookScript(catchers[i].real, "OnEnter", "MailItemButton_OnEnter")
+		end
+	end
+	self.catchersActive = true
+	self:RegisterEvent("MODIFIER_STATE_CHANGED")
+	self:UpdateCatchers()
 
 	if Postal.WOWBCClassic then
 		self:RegisterEvent("MAIL_SHOW")
@@ -83,9 +171,6 @@ function Postal_Express:OnEnable()
 	end
 end
 
--- Disabling modules unregisters all events/hook automatically
---function Postal_Express:OnDisable()
---end
 
 local Postal_Express_cTip = CreateFrame("GameTooltip",'MailBagScanTooltip',nil,"GameTooltipTemplate")
 local function Postal_Express_IsSoulbound(bag, slot)
@@ -102,8 +187,7 @@ local function Postal_Express_IsSoulbound(bag, slot)
     return false
 end
 
-function Postal_Express:InboxFrameItem_OnEnter(this, motion)
-	self.hooks["InboxFrameItem_OnEnter"](this, motion)
+function Postal_Express:InboxFrameItem_OnEnter(this)
 	local tooltip = GameTooltip
 
 	local money, COD, _, hasItem, _, wasReturned, _, canReply = select(5, GetInboxHeaderInfo(this.index))
@@ -132,22 +216,6 @@ function Postal_Express:InboxFrameItem_OnEnter(this, motion)
 	tooltip:Show()
 end
 
-function Postal_Express:InboxFrame_OnClick(button, index)
-	if IsShiftKeyDown() then
-		local cod = select(6, GetInboxHeaderInfo(index))
-		if cod <= 0 then
-			AutoLootMailItem(index)
-		end
-		--button:SetChecked(not button:GetChecked())
-	elseif IsControlKeyDown() then
-		local wasReturned, _, canReply = select(10, GetInboxHeaderInfo(index))
-		if not wasReturned and canReply then
-			ReturnInboxItem(index)
-		end
-	else
-		return self.hooks["InboxFrame_OnClick"](button, index)
-	end
-end
 
 function Postal_Express:OnTooltipSetItem(tooltip, ...)
 	local recipient = SendMailNameEditBox:GetText()

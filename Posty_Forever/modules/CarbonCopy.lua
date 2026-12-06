@@ -6,7 +6,8 @@ Postal_CarbonCopy.description = L["Allows you to copy the contents of a mail."]
 -- luacheck: globals InboxFrame OpenMailScrollFrame
 
 function Postal_CarbonCopy:OnEnable()
-	if OpenMail_Update then self:Hook("OpenMail_Update", true) end
+	-- Post-hook securise (un pre-hook remplacait la fonction de Blizzard).
+	if OpenMail_Update then self:SecureHook("OpenMail_Update") end
 	if OpenMailScrollFrame:IsVisible() then
 		self:OpenMail_Update()
 	end

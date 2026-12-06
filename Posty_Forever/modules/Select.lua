@@ -131,7 +131,9 @@ function Postal_Select:OnEnable()
 	end
 
 	Postal:EnsureInboxUpdate()
-	self:RawHook("InboxFrame_Update", true)
+	-- Post-hook securise : remplacer InboxFrame_Update (RawHook) contaminait
+	-- la boite de reception de Blizzard (ADDON_ACTION_FORBIDDEN manette).
+	self:SecureHook("InboxFrame_Update")
 	if Postal.WOWBCClassic then
 		self:RegisterEvent("MAIL_SHOW")
 	else
@@ -474,7 +476,6 @@ function Postal_Select:ProcessNext()
 end
 
 function Postal_Select:InboxFrame_Update()
-	self.hooks["InboxFrame_Update"]()
 	for i = 1, 7 do
 		local index = i + (InboxFrame.pageNum-1)*7
 		local CB = _G["PostalInboxCB"..i]
@@ -542,7 +543,7 @@ function Postal_Select:MAIL_INBOX_UPDATE()
 end
 
 function Postal_Select:Reset(event, ...)
-	if not self:IsHooked("InboxFrame_Update") then Postal:EnsureInboxUpdate() self:RawHook("InboxFrame_Update", true) end
+	if not self:IsHooked("InboxFrame_Update") then Postal:EnsureInboxUpdate() self:SecureHook("InboxFrame_Update") end
 
 	updateFrame:Hide()
 	self:UnregisterEvent("UI_ERROR_MESSAGE")

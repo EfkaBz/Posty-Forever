@@ -90,7 +90,9 @@ function Postal_DoNotWant:OnEnable()
 	end
 
 	Postal:EnsureInboxUpdate()
-	self:RawHook("InboxFrame_Update", true)
+	-- Post-hook securise : remplacer InboxFrame_Update (RawHook) contaminait
+	-- la boite de reception de Blizzard (ADDON_ACTION_FORBIDDEN manette).
+	self:SecureHook("InboxFrame_Update")
 end
 
 function Postal_DoNotWant:OnDisable()
@@ -103,7 +105,6 @@ function Postal_DoNotWant:OnDisable()
 end
 
 function Postal_DoNotWant:InboxFrame_Update()
-	self.hooks["InboxFrame_Update"]()
 	for i = 1, 7 do
 		local index = i + (InboxFrame.pageNum-1)*7
 		local b = _G["MailItem"..i.."ExpireTime"].returnicon
