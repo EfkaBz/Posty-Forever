@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Posty (Forever)
 ## Author: Xinhuan & Postal authors (Forever port: Daeler)
-## Version: 1.0.17
+## Version: 1.1.0
 ## X-Credits: Based on Postal v4.3.4 by Xinhuan, Ammo, Rabbit, Grennon, Mikk, oscarucb, Jonny aka The_Original_Manbot - https://www.curseforge.com/wow/addons/postal
 ## X-License: All Rights Reserved (Postal) - see LICENSE.txt
 ## SavedVariables: PostyForeverDB
@@ -23,10 +23,12 @@ libs\AceLocale-3.0\AceLocale-3.0.xml
 
 # --- Textes ----------------------------------------------------------------------
 locale\Localization.lua
+locale\History.lua
 
 # --- Socle : menus deroulants (absents sur Forever), puis coeur de l'addon ------
 core\DropDown.lua
 core\Core.lua
+core\Skin.lua
 core\Version.lua
 core\Options.lua
 
@@ -43,3 +45,4 @@ modules\CarbonCopy.lua
 modules\Forward.lua
 modules\QuickAttach.lua
 modules\QuickRecipients.lua
+modules\History.lua

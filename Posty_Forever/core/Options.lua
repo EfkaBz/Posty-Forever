@@ -45,13 +45,22 @@ local function buildSettingsPanel(panel)
 	hint:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -18)
 	hint:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
 	hint:SetJustifyH("LEFT")
-	hint:SetText(L["All settings are in the menu button at the top right of the mail window. Commands: /posty, /posty version [on|off]."])
+	hint:SetText(L["All settings are in the menu button at the top right of the mail window. Commands: /posty, /posty history, /posty version [on|off]."])
 
 	local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
 	open:SetSize(200, 26)
 	open:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -14)
-	open:SetText(L["Open the help"])
+	open:SetText(L["Sent mail history"])
 	open:SetScript("OnClick", function()
+		closeGameSettings()
+		Postal:OpenHistory()
+	end)
+
+	local help = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+	help:SetSize(200, 26)
+	help:SetPoint("LEFT", open, "RIGHT", 10, 0)
+	help:SetText(L["Open the help"])
+	help:SetScript("OnClick", function()
 		closeGameSettings()
 		Postal:OpenMain()
 	end)
@@ -80,11 +89,15 @@ local function registerCompartment()
 		text = TITLE,
 		icon = ICON,
 		notCheckable = true,
-		func = function() Postal:OpenMain() end,
+		-- Clic gauche : historique des envois ; clic droit : menu de Posty / aide.
+		func = function(_, menuInputData)
+			local button = type(menuInputData) == "table" and menuInputData.buttonName
+			if button == "RightButton" then Postal:OpenMain() else Postal:ToggleHistory() end
+		end,
 		funcOnEnter = function(button)
 			GameTooltip:SetOwner(button, "ANCHOR_LEFT")
 			GameTooltip:SetText(TITLE .. " |cff808080v" .. VERSION .. "|r")
-			GameTooltip:AddLine(L["Click: open the Posty menu at a mailbox, or the help elsewhere."], 1, 1, 1, true)
+			GameTooltip:AddLine(L["Click: sent mail history. Right-click: Posty menu at a mailbox, or the help."], 1, 1, 1, true)
 			GameTooltip:Show()
 		end,
 		funcOnLeave = function() GameTooltip:Hide() end,
@@ -95,12 +108,14 @@ end
 SLASH_POSTYFOREVER1 = "/posty"
 SlashCmdList["POSTYFOREVER"] = function(msg)
 	local cmd, arg = strsplit(" ", strlower(strtrim(msg or "")), 2)
-	if cmd == "version" then
+	if cmd == "history" or cmd == "hist" then
+		Postal:ToggleHistory()
+	elseif cmd == "version" then
 		Postal:VersionCommand(arg and strtrim(arg) or nil)
 	elseif cmd == "" or cmd == "help" then
 		Postal:OpenMain()
 	else
-		Postal:Print(L["Usage: /posty [help | version [on|off]]"])
+		Postal:Print(L["Usage: /posty [help | history | version [on|off]]"])
 	end
 end
 

@@ -573,6 +573,10 @@ function Postal.Menu(self, level)
 
 		wipe(info)
 		info.notCheckable = 1
+		info.text = L["Sent mail history"]
+		info.func = function() PostyDDM_Close() Postal:OpenHistory() end
+		PostyDDM_AddButton(info, level)
+
 		info.text = L["Help"]
 		info.func = Postal.About
 		PostyDDM_AddButton(info, level)
@@ -1126,6 +1130,7 @@ StaticPopupDialogs["POSTAL_CONFIRM_STRANGER"] = {
 		if args and Postal.OriginalSendMail then
 			-- Confirme une fois : on ne redemandera plus pour ce destinataire.
 			Postal:RememberTrustedRecipient(args[1])
+			if Postal.HistorySnapshot then pcall(Postal.HistorySnapshot, unpack(args, 1, args.n)) end
 			Postal.OriginalSendMail(unpack(args, 1, args.n))
 		end
 	end,
@@ -1146,6 +1151,8 @@ function Postal:InstallSendConfirmation()
 	self.OriginalSendMail = SendMail
 	SendMail = function(recipient, ...)
 		if Postal.db.profile.ConfirmStrangers == false or Postal:IsTrustedRecipient(recipient) then
+			-- Historique des envois : instantane avant l'envoi (pieces jointes encore la).
+			if Postal.HistorySnapshot then pcall(Postal.HistorySnapshot, recipient, ...) end
 			return Postal.OriginalSendMail(recipient, ...)
 		end
 		pendingSend = { n = select("#", ...) + 1, recipient, ... }
