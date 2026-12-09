@@ -99,11 +99,12 @@ local function catcherOnEnter(catcher)
 	local real = catcher.real
 	if not real or not real.index then return end
 	if InboxFrameItem_OnEnter then
+		-- le post-hook securise ajoute nos lignes
 		InboxFrameItem_OnEnter(real, false)
 	else
 		GameTooltip:SetOwner(real, "ANCHOR_RIGHT")
+		Postal_Express:InboxFrameItem_OnEnter(real)
 	end
-	Postal_Express:InboxFrameItem_OnEnter(real)
 end
 
 local function catcherOnLeave()
@@ -153,12 +154,13 @@ end
 
 function Postal_Express:OnEnable()
 	self:CreateCatchers()
-	-- Infobulle enrichie : post-hook, le script de Blizzard reste intact
-	-- (retire automatiquement quand le module est desactive).
-	for i = 1, #catchers do
-		if not self:IsHooked(catchers[i].real, "OnEnter") then
-			self:HookScript(catchers[i].real, "OnEnter", "MailItemButton_OnEnter")
-		end
+	-- Infobulle enrichie : post-hook securise sur la fonction globale (le code
+	-- de Blizzard n'est pas contamine). Blizzard la rappelle aussi dans OnUpdate
+	-- et sur MAIL_INBOX_UPDATE (ce qui vide l'infobulle) : un hook du seul
+	-- script OnEnter perdait donc nos lignes des la frame suivante.
+	-- Retire automatiquement quand le module est desactive.
+	if InboxFrameItem_OnEnter and not self:IsHooked("InboxFrameItem_OnEnter") then
+		self:SecureHook("InboxFrameItem_OnEnter", "MailItemButton_OnEnter")
 	end
 	self.catchersActive = true
 	self:RegisterEvent("MODIFIER_STATE_CHANGED")
