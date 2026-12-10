@@ -111,6 +111,21 @@ local function catcherOnLeave()
 	GameTooltip:Hide()
 end
 
+-- Apres un Maj-clic, le courrier est pris puis la boite se rafraichit : le
+-- courrier suivant glisse sous la souris, mais aucun OnEnter n'est relance
+-- (la souris n'a pas bouge) et l'infobulle disparaissait. On la reaffiche
+-- tant que la souris reste sur le bouton.
+local function catcherOnUpdate(catcher, elapsed)
+	catcher.tipElapsed = (catcher.tipElapsed or 0) + elapsed
+	if catcher.tipElapsed < 0.1 then return end
+	catcher.tipElapsed = 0
+	local real = catcher.real
+	if not real or not real.index or not real:IsVisible() then return end
+	if not catcher:IsMouseOver() then return end
+	if GameTooltip:IsShown() and GameTooltip:IsOwned(real) then return end
+	catcherOnEnter(catcher)
+end
+
 function Postal_Express:UpdateCatchers()
 	local show = self.catchersActive and (IsShiftKeyDown() or IsControlKeyDown())
 	for i = 1, #catchers do
@@ -135,6 +150,7 @@ function Postal_Express:CreateCatchers()
 			c:SetScript("OnClick", catcherOnClick)
 			c:SetScript("OnEnter", catcherOnEnter)
 			c:SetScript("OnLeave", catcherOnLeave)
+			c:SetScript("OnUpdate", catcherOnUpdate)
 			c:Hide()
 			catchers[#catchers + 1] = c
 		end
