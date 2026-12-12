@@ -24,7 +24,7 @@ Each module can be turned on or off from the Posty menu button on the mailbox.
 - **OpenAll:** one button that collects every attachment and all the gold from your mail. You choose which kinds of mail it opens (auction sold, won, expired, cancelled, outbid, Postmaster, other) and how fast.
 - **Select:** check boxes in the inbox to open or return several mails at once.
 - **Express:** mouse shortcuts. Shift-click to take the contents, Ctrl-click to return to sender, Alt-click an item to send it to your default recipient, Ctrl-click to attach similar items.
-- **BlackBook:** a contact list next to the To: field, with your alts, friends, guild members and recently mailed players, plus better name completion.
+- **BlackBook:** a contact list next to the To: field, with your alts, friends, the remembered characters of your Battle.net friends (even when they are offline), guild members and recently mailed players, plus better name completion.
 - **QuickAttach:** buttons to attach trade goods by type (cloth, herbs, metal and stone, leather, enchanting, gems and more) in one click.
 - **Wire:** fills the subject with the amount of gold sent when the subject is empty.
 - **Rake:** prints how much gold you collected during your mail session.

@@ -58,6 +58,8 @@ local defaults = {
 			ExcludeRandoms = true,
 			DisableBlizzardAutoComplete = false,
 			UseAutoComplete = true,
+			TrackFriendAlts = true,
+			AutoCompleteFriendAlts = true,
 		},
 		QuickAttach = {
 			EnableBag0 = true,
@@ -73,6 +75,9 @@ local defaults = {
 		-- des amis Battle.net : on ne redemande plus pour eux.
 		TrustedRecipients = {},
 		BNetChars = {},
+		-- Personnages vus de chaque ami Battle.net, ranges par BattleTag :
+		-- [tag] = { name = "Pseudo", chars = { ["Perso|Royaume"] = "faction|niveau|classe|projet|vu" } }
+		BNetFriendAlts = {},
 		BlackBook = {
 			alts = {},
 		EnableDefault = false,
@@ -1052,6 +1057,48 @@ function Postal:GetTrustedRecipients()
 	return set
 end
 
+-- Classe localisee -> jeton (WARRIOR...) pour la couleur de classe.
+local classTokens
+local function ClassToken(className)
+	if not className or className == "" then return nil end
+	if not classTokens then
+		classTokens = {}
+		for _, t in ipairs({ LOCALIZED_CLASS_NAMES_MALE, LOCALIZED_CLASS_NAMES_FEMALE }) do
+			if type(t) == "table" then
+				for token, loc in pairs(t) do classTokens[loc] = token end
+			end
+		end
+	end
+	return classTokens[className] or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[strupper(className)] and strupper(className)) or nil
+end
+
+-- Note le personnage joue par un ami Battle.net, range sous son BattleTag,
+-- pour le carnet d'adresses (menu "Rerolls d'amis").
+function Postal:RecordFriendAlt(battleTag, charName, realmName, factionName, level, className, projectID)
+	if not battleTag or battleTag == "" or not charName or charName == "" then return end
+	local bb = self.db.profile.BlackBook
+	if bb and bb.TrackFriendAlts == false then return end
+	local db = self.db.global.BNetFriendAlts
+	local friend = db[battleTag]
+	if not friend then
+		friend = { chars = {} }
+		db[battleTag] = friend
+	end
+	friend.name = (strsplit("#", battleTag))
+	local key = charName.."|"..(realmName or "")
+	local old = friend.chars[key]
+	local oldF, oldL, oldC = "", "", ""
+	if old then oldF, oldL, oldC = strsplit("|", old) end
+	local lvl = tonumber(level)
+	if not lvl or lvl <= 0 then lvl = tonumber(oldL) end
+	friend.chars[key] = format("%s|%s|%s|%s|%d",
+		(factionName and factionName ~= "") and factionName or (oldF or ""),
+		lvl and tostring(lvl) or "",
+		ClassToken(className) or (oldC or ""),
+		projectID and tostring(projectID) or "",
+		time())
+end
+
 -- Amis Battle.net : l'API ne donne que le personnage joue en ce moment. On
 -- garde en memoire chaque personnage vu (connexion, changement d'etat d'un
 -- ami), pour le reconnaitre aussi quand l'ami est deconnecte ou sur un autre.
@@ -1061,6 +1108,12 @@ function Postal:ScanBNetFriends()
 		local n = NormalizeMailName(name)
 		if n then bnetChars[n] = true end
 	end
+	local function AddFriendAlt(tag, g)
+		if not g or not g.characterName or g.characterName == "" then return end
+		if g.clientProgram and g.clientProgram ~= BNET_CLIENT_WOW then return end
+		self:RecordFriendAlt(tag, g.characterName, g.realmName or g.realmDisplayName,
+			g.factionName, g.characterLevel, g.className, g.wowProjectID)
+	end
 	if BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendAccountInfo then
 		for i = 1, (BNGetNumFriends() or 0) do
 			local acc = C_BattleNet.GetFriendAccountInfo(i)
@@ -1069,15 +1122,25 @@ function Postal:ScanBNetFriends()
 				for j = 1, numGame do
 					local g = C_BattleNet.GetFriendGameAccountInfo(i, j)
 					if g and (not g.clientProgram or g.clientProgram == BNET_CLIENT_WOW) then AddBNet(g.characterName) end
+					AddFriendAlt(acc.battleTag, g)
 				end
 				local g = acc.gameAccountInfo
 				if g and (not g.clientProgram or g.clientProgram == BNET_CLIENT_WOW) then AddBNet(g.characterName) end
+				AddFriendAlt(acc.battleTag, g)
 			end
 		end
 	elseif BNGetNumFriends and BNGetFriendInfo then
 		for i = 1, (BNGetNumFriends() or 0) do
-			local _, _, _, _, toonName, _, client = BNGetFriendInfo(i)
-			if client == BNET_CLIENT_WOW then AddBNet(toonName) end
+			local _, _, battleTag, _, toonName, toonID, client = BNGetFriendInfo(i)
+			if client == BNET_CLIENT_WOW then
+				AddBNet(toonName)
+				local realmName, faction, level, className
+				if BNGetGameAccountInfo and toonID then
+					local _, _, _, r, _, f, _, c, _, _, l = BNGetGameAccountInfo(toonID)
+					realmName, faction, className, level = r, f, c, l
+				end
+				self:RecordFriendAlt(battleTag, toonName, realmName, faction, level, className, nil)
+			end
 		end
 	end
 end

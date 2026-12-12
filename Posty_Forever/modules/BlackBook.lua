@@ -16,6 +16,7 @@ local ignoresortlocale = {
 	["zhTW"] = true,
 }
 local enableAltsMenu = true
+local MailNameFor -- defini plus bas, utilise aussi par l'auto-completion
 local enableAllAltsMenu = true
 local Postal_BlackBook_Autocomplete_Flags = {
 	include = AUTOCOMPLETE_FLAG_ALL,
@@ -361,6 +362,23 @@ function Postal_BlackBook:OnChar(editbox, ...)
 		end
 	end
 
+	-- Check Battle.net friends' remembered characters
+	if not newname and db.AutoCompleteFriendAlts and db.TrackFriendAlts ~= false then
+		local me = strupper(player)
+		for _, friend in pairs(Postal.db.global.BNetFriendAlts) do
+			for key, data in pairs(friend.chars or {}) do
+				local charName, realmName = strsplit("|", key)
+				local f = strsplit("|", data)
+				if (not f or f == "" or f == faction) and strupper(charName) ~= me
+					and strfind(strupper(charName), text, 1, 1) == 1 then
+					newname = MailNameFor(charName, realmName)
+					break
+				end
+			end
+			if newname then break end
+		end
+	end
+
 	-- Check RealID friends that are online :: rewrite  due to API changes - Jonny
 	if not newname and db.AutoCompleteFriends then
 		local numBNetTotal, numBNetOnline = BNGetNumFriends()
@@ -446,7 +464,7 @@ local function AddFriendEntry(seen, name, label)
 end
 
 -- Builds "Name" or "Name-Realm" depending on whether the character is on our realm
-local function MailNameFor(charName, realmName)
+function MailNameFor(charName, realmName)
 	if not charName or charName == "" then return nil end
 	if strfind(charName, "-", 1, true) then return charName end
 	if realmName and realmName ~= "" then
@@ -557,6 +575,92 @@ function Postal_BlackBook:SortAndCountNumFriends()
 	return numFriends
 end
 
+-- Rerolls d'amis Battle.net ---------------------------------------------------
+-- Le jeu ne donne que le personnage joue en ce moment par un ami Battle.net.
+-- Core (ScanBNetFriends) note chaque personnage vu sous le BattleTag de l'ami ;
+-- ce menu les liste, meme quand l'ami est deconnecte ou sur un autre perso.
+local friendAltList = {}
+
+local function FriendAltCharLabel(entry)
+	local text = FriendDisplayName(entry.mail)
+	if entry.class and entry.class ~= "" then
+		local clr = CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[entry.class] or RAID_CLASS_COLORS[entry.class]
+		if clr then
+			local lvl = entry.level ~= "" and (entry.level.." ") or ""
+			text = format("%s |cff%.2x%.2x%.2x(%s%s)|r", text, clr.r*255, clr.g*255, clr.b*255, lvl,
+				(LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[entry.class]) or entry.class)
+		end
+	end
+	if entry.online then
+		return "|cff19ff19\226\128\162|r "..text
+	end
+	return text
+end
+
+-- Construit la liste triee des amis et de leurs personnages postables
+-- (meme faction, meme version du jeu). Renvoie le nombre d'amis.
+function Postal_BlackBook:BuildFriendAltList()
+	wipe(friendAltList)
+	if Postal.db.profile.BlackBook.TrackFriendAlts == false then return 0 end
+	if Postal.ScanBNetFriends then Postal:ScanBNetFriends() end
+
+	-- Personnages connectes en ce moment
+	local online = {}
+	if BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendAccountInfo then
+		for i = 1, (BNGetNumFriends() or 0) do
+			local acc = C_BattleNet.GetFriendAccountInfo(i)
+			if acc then
+				local numGame = C_BattleNet.GetFriendNumGameAccounts and C_BattleNet.GetFriendNumGameAccounts(i) or 0
+				for j = 1, numGame do
+					local g = C_BattleNet.GetFriendGameAccountInfo(i, j)
+					if IsMailableGameAccount(g) then online[MailNameFor(g.characterName, g.realmName)] = true end
+				end
+				if IsMailableGameAccount(acc.gameAccountInfo) then
+					local g = acc.gameAccountInfo
+					online[MailNameFor(g.characterName, g.realmName)] = true
+				end
+			end
+		end
+	end
+
+	local myFaction = UnitFactionGroup("player")
+	local me = Postal:PlayerName()
+	for tag, friend in pairs(Postal.db.global.BNetFriendAlts) do
+		local chars = {}
+		for key, data in pairs(friend.chars or {}) do
+			local charName, realmName = strsplit("|", key)
+			local f, l, c, proj = strsplit("|", data)
+			local projOK = not WOW_PROJECT_ID or not proj or proj == "" or tonumber(proj) == WOW_PROJECT_ID
+			local factionOK = not f or f == "" or not myFaction or f == myFaction
+			local mail = MailNameFor(charName, realmName)
+			if projOK and factionOK and mail and mail ~= me then
+				chars[#chars + 1] = { key = key, mail = mail, level = l or "", class = c, online = online[mail] }
+			end
+		end
+		if #chars > 0 then
+			table.sort(chars, function(a, b)
+				if a.online ~= b.online then return a.online and true or false end
+				return a.mail < b.mail
+			end)
+			local anyOnline = false
+			for _, e in ipairs(chars) do if e.online then anyOnline = true break end end
+			friendAltList[#friendAltList + 1] = { tag = tag, name = friend.name or (strsplit("#", tag)), chars = chars, online = anyOnline }
+		end
+	end
+	table.sort(friendAltList, function(a, b) return strlower(a.name) < strlower(b.name) end)
+	return #friendAltList
+end
+
+function Postal_BlackBook.DeleteFriendAlt(dropdownbutton, arg1, arg2, checked)
+	local db = Postal.db.global.BNetFriendAlts
+	local friend = arg1 and db[arg1]
+	if friend then
+		if arg2 then friend.chars[arg2] = nil end
+		if not arg2 or not next(friend.chars) then db[arg1] = nil end
+	end
+	PostyDDM_Close()
+end
+
 function Postal_BlackBook.BlackBookMenu(self, level)
 	if not level then return end
 	local altstable = {}
@@ -640,6 +744,13 @@ function Postal_BlackBook.BlackBookMenu(self, level)
 		info.text = L["Friends"]
 		info.value = "friend"
 		PostyDDM_AddButton(info, level)
+
+		if Postal.db.profile.BlackBook.TrackFriendAlts ~= false then
+			info.disabled = Postal_BlackBook:BuildFriendAltList() == 0
+			info.text = L["Friends' Alts"]
+			info.value = "friendalt"
+			PostyDDM_AddButton(info, level)
+		end
 
 		info.disabled = not IsInGuild()
 		info.text = L["Guild"]
@@ -813,6 +924,19 @@ elseif PostyDDM_MENU_VALUE == "allalt" then
 				end
 			end
 
+		elseif PostyDDM_MENU_VALUE == "friendalt" then
+			Postal_BlackBook:BuildFriendAltList()
+			info.hasArrow = 1
+			info.keepShownOnClick = 1
+			info.func = self.UncheckHack
+			for i, friend in ipairs(friendAltList) do
+				local name = friend.online and ("|cff82c5ff"..friend.name.."|r") or friend.name
+				info.text = format("%s |cff808080(%d)|r", name, #friend.chars)
+				info.value = "bnfa"..i
+				PostyDDM_AddButton(info, level)
+			end
+			if PostyDDList2 then PostyDDList2:SetClampedToScreen(true) end
+
 		elseif PostyDDM_MENU_VALUE == "guild" then
 			if not IsInGuild() then return end
 			local numFriends = GetNumGuildMembers(true)
@@ -848,7 +972,56 @@ elseif PostyDDM_MENU_VALUE == "allalt" then
 
 	elseif level >= 3 then
 		info.notCheckable = 1
-		if PostyDDM_MENU_VALUE == "deletealt" or PostyDDM_MENU_VALUE == "deleteallalt" then
+		local bnIndex = strmatch(PostyDDM_MENU_VALUE or "", "^bnf[ad](%d+)$")
+		local bnFriend = bnIndex and friendAltList[tonumber(bnIndex)]
+		if strfind(PostyDDM_MENU_VALUE or "", "^bnfa%d+$") then
+			if not bnFriend then return end
+			for _, e in ipairs(bnFriend.chars) do
+				info.text = FriendAltCharLabel(e)
+				info.func = Postal_BlackBook.SetSendMailName
+				info.arg1 = e.mail
+				PostyDDM_AddButton(info, level)
+			end
+			info.disabled = 1
+			info.text = nil
+			info.func = nil
+			info.arg1 = nil
+			PostyDDM_AddButton(info, level)
+			info.disabled = nil
+
+			info.text = L["Delete"]
+			info.hasArrow = 1
+			info.keepShownOnClick = 1
+			info.func = self.UncheckHack
+			info.value = "bnfd"..bnIndex
+			PostyDDM_AddButton(info, level)
+			if PostyDDList3 then PostyDDList3:SetClampedToScreen(true) end
+
+		elseif strfind(PostyDDM_MENU_VALUE or "", "^bnfd%d+$") then
+			if not bnFriend then return end
+			for _, e in ipairs(bnFriend.chars) do
+				info.text = FriendAltCharLabel(e)
+				info.func = Postal_BlackBook.DeleteFriendAlt
+				info.arg1 = bnFriend.tag
+				info.arg2 = e.key
+				PostyDDM_AddButton(info, level)
+			end
+			info.disabled = 1
+			info.text = nil
+			info.func = nil
+			info.arg1 = nil
+			info.arg2 = nil
+			PostyDDM_AddButton(info, level)
+			info.disabled = nil
+
+			info.text = L["Forget this friend"]
+			info.func = Postal_BlackBook.DeleteFriendAlt
+			info.arg1 = bnFriend.tag
+			info.arg2 = nil
+			PostyDDM_AddButton(info, level)
+			if PostyDDList4 then PostyDDList4:SetClampedToScreen(true) end
+
+		elseif PostyDDM_MENU_VALUE == "deletealt" or PostyDDM_MENU_VALUE == "deleteallalt" then
 			local all = ( PostyDDM_MENU_VALUE == "deleteallalt" )
 			local db = Postal.db.global.BlackBook.alts
 			local realm = GetRealmName()
@@ -920,6 +1093,7 @@ elseif PostyDDM_MENU_VALUE == "allalt" then
 
 		elseif strfind(PostyDDM_MENU_VALUE, "sapart") then
 			local db = altstable
+			local plre = Postal:PlayerName().."-"..GetRealmName()
 			local startIndex = tonumber(strmatch(PostyDDM_MENU_VALUE, "sapart(%d+)")) * 25 - 24
 			local endIndex = math.min(startIndex+24, numAltsOnList)
 			for i = startIndex, endIndex do
@@ -954,6 +1128,7 @@ elseif PostyDDM_MENU_VALUE == "allalt" then
 
 		elseif strfind(PostyDDM_MENU_VALUE, "aapart") then
 			local db = Postal.db.global.BlackBook.alts
+			local plre = Postal:PlayerName().."-"..GetRealmName()
 			local startIndex = tonumber(strmatch(PostyDDM_MENU_VALUE, "aapart(%d+)")) * 25 - 24
 			local endIndex = math.min(startIndex+24, #db)
 			for i = startIndex, endIndex do
@@ -1052,6 +1227,11 @@ function Postal_BlackBook.ModuleMenu(self, level)
 		info.checked = Postal.db.profile.BlackBook.AutoFill
 		PostyDDM_AddButton(info, level)
 
+		info.text = L["Remember Battle.net friends' characters"]
+		info.arg2 = "TrackFriendAlts"
+		info.checked = Postal.db.profile.BlackBook.TrackFriendAlts
+		PostyDDM_AddButton(info, level)
+
 		info.hasArrow = 1
 		info.keepShownOnClick = 1
 		info.func = self.UncheckHack
@@ -1097,6 +1277,11 @@ function Postal_BlackBook.ModuleMenu(self, level)
 			info.text = L["Contacts"]
 			info.arg2 = "AutoCompleteContacts"
 			info.checked = db.AutoCompleteContacts
+			PostyDDM_AddButton(info, level)
+
+			info.text = L["Friends' Alts"]
+			info.arg2 = "AutoCompleteFriendAlts"
+			info.checked = db.AutoCompleteFriendAlts
 			PostyDDM_AddButton(info, level)
 
 			info.disabled = nil
