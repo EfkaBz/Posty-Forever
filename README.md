@@ -54,7 +54,7 @@ Chaque module s'active ou se désactive depuis le bouton de menu Posty sur la bo
 - **OpenAll :** un bouton qui récupère toutes les pièces jointes et tout l'or de votre courrier. Vous choisissez quels courriers il ouvre (enchères vendues, gagnées, expirées, annulées, surenchéries, Maître de poste, autres) et à quelle vitesse.
 - **Select :** des cases à cocher dans la boîte de réception pour ouvrir ou renvoyer plusieurs courriers à la fois.
 - **Express :** des raccourcis souris. Maj-clic pour prendre le contenu, Ctrl-clic pour renvoyer à l'expéditeur, Alt-clic sur un objet pour l'envoyer à votre destinataire par défaut, Ctrl-clic pour joindre les objets similaires.
-- **BlackBook :** une liste de contacts à côté du champ « À : », avec vos rerolls, amis, membres de guilde et derniers destinataires, et une meilleure complétion des noms.
+- **BlackBook :** une liste de contacts à côté du champ « À : », avec vos rerolls, amis, les personnages retenus de vos amis Battle.net (même déconnectés), membres de guilde et derniers destinataires, et une meilleure complétion des noms.
 - **QuickAttach :** des boutons pour joindre les composants par type (tissu, herbes, métal et pierre, cuir, enchantement, gemmes, etc.) en un clic.
 - **Wire :** remplit l'objet du courrier avec le montant envoyé quand l'objet est vide.
 - **Rake :** affiche l'or récupéré pendant votre passage à la boîte aux lettres.
