@@ -99,7 +99,7 @@ local function catcherOnEnter(catcher)
 	local real = catcher.real
 	if not real or not real.index then return end
 	if InboxFrameItem_OnEnter then
-		-- le post-hook securise ajoute nos lignes
+		-- le hook de GameTooltip:Show ajoute nos lignes
 		InboxFrameItem_OnEnter(real, false)
 	else
 		GameTooltip:SetOwner(real, "ANCHOR_RIGHT")
@@ -157,9 +157,56 @@ function Postal_Express:CreateCatchers()
 	end
 end
 
-function Postal_Express:MailItemButton_OnEnter(button)
-	if button and button.index and GameTooltip:IsOwned(button) then
-		self:InboxFrameItem_OnEnter(button)
+-- Infobulle enrichie des courriers (liste des pieces jointes avec leur icone,
+-- aides Maj/Ctrl-clic).
+-- Un hook de la fonction globale InboxFrameItem_OnEnter ne suffisait pas : le
+-- bouton du courrier garde une reference a la fonction d'origine (OnEnter et
+-- rafraichissement de Blizzard), le hook n'etait donc jamais appele et seuls
+-- le nom et la quantite de Blizzard restaient. On se branche plutot sur
+-- GameTooltip:Show : quel que soit le chemin pris par Blizzard, l'infobulle
+-- d'un courrier finit par etre affichee, et on y ajoute nos lignes une fois.
+local tipAdding, tipDone
+local function mailTipOwner()
+	local owner = GameTooltip:GetOwner()
+	if not owner or not owner.index or not owner.GetName then return end
+	local name = owner:GetName()
+	if name and name:match("^MailItem%d+Button$") then return owner end
+end
+
+local function tipCleared() tipDone = nil end
+
+local function tipShown()
+	if tipAdding or tipDone or not Postal_Express:IsEnabled() then return end
+	if not (InboxFrame and InboxFrame:IsVisible()) then return end
+	local owner = mailTipOwner()
+	if not owner then return end
+	tipAdding, tipDone = true, true
+	pcall(Postal_Express.InboxFrameItem_OnEnter, Postal_Express, owner)
+	tipAdding = nil
+end
+
+local tipHooked
+local function hookMailTooltip()
+	if tipHooked then return end
+	tipHooked = true
+	hooksecurefunc(GameTooltip, "Show", tipShown)
+	hooksecurefunc(GameTooltip, "SetOwner", tipCleared)
+	hooksecurefunc(GameTooltip, "ClearLines", tipCleared)
+	pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", tipCleared)
+	pcall(GameTooltip.HookScript, GameTooltip, "OnHide", tipCleared)
+end
+
+-- Icone d'une piece jointe : la texture renvoyee par GetInboxItem, sinon celle
+-- de l'objet (lien ou ID).
+local function attachmentIcon(index, i, itemID, itemTexture)
+	if itemTexture and itemTexture ~= "" and itemTexture ~= 0 then return itemTexture end
+	local link = GetInboxItemLink(index, i)
+	if link and C_Item and C_Item.GetItemIconByID then
+		local icon = C_Item.GetItemIconByID(link)
+		if icon then return icon end
+	end
+	if itemID and C_Item and C_Item.GetItemIconByID then
+		return C_Item.GetItemIconByID(itemID)
 	end
 end
 
@@ -170,14 +217,9 @@ end
 
 function Postal_Express:OnEnable()
 	self:CreateCatchers()
-	-- Infobulle enrichie : post-hook securise sur la fonction globale (le code
-	-- de Blizzard n'est pas contamine). Blizzard la rappelle aussi dans OnUpdate
-	-- et sur MAIL_INBOX_UPDATE (ce qui vide l'infobulle) : un hook du seul
-	-- script OnEnter perdait donc nos lignes des la frame suivante.
-	-- Retire automatiquement quand le module est desactive.
-	if InboxFrameItem_OnEnter and not self:IsHooked("InboxFrameItem_OnEnter") then
-		self:SecureHook("InboxFrameItem_OnEnter", "MailItemButton_OnEnter")
-	end
+	-- Infobulle enrichie : voir hookMailTooltip (inactif si le module est
+	-- desactive, IsEnabled est verifie a chaque affichage).
+	hookMailTooltip()
 	self.catchersActive = true
 	self:RegisterEvent("MODIFIER_STATE_CHANGED")
 	self:UpdateCatchers()
@@ -214,7 +256,8 @@ function Postal_Express:InboxFrameItem_OnEnter(this)
 			local name, itemID, itemTexture, count, quality, canUse = GetInboxItem(this.index, i);
 			if name then
 				local itemLink = GetInboxItemLink(this.index, i) or name
-				local tex = itemTexture and ("\124T%s:0\124t "):format(itemTexture) or ""
+				local icon = attachmentIcon(this.index, i, itemID, itemTexture)
+				local tex = icon and ("\124T%s:0\124t "):format(icon) or ""
 				if count > 1 then
 					tooltip:AddLine(("%s%sx%d"):format(tex, itemLink, count))
 				else

@@ -420,10 +420,23 @@ function Postal:MAIL_CLOSED()
 	for i = 1, GetInboxNumItems() do
 		if not select(9, GetInboxHeaderInfo(i)) then return end
 	end
-	if Postal.WOWClassic or Postal.WOWBCClassic or Postal.WOWWotLKClassic or Postal.WOWCataClassic or Postal.WOWMists then
-		if MiniMapMailFrame then MiniMapMailFrame:Hide() end
-	else
-		if MiniMapMailFrameMixin and MiniMapMailFrameMixin.OnLeave then pcall(MiniMapMailFrameMixin.OnLeave, MiniMapMailFrameMixin) end
+	-- Forever tourne sur le moteur Retail : l'ancien code n'appelait que
+	-- MiniMapMailFrameMixin.OnLeave (qui ne cache que l'infobulle), et l'icone
+	-- "Courrier non lu de :" restait affichee jusqu'au /reload. On cache le
+	-- cadre lui-meme, quel que soit son nom selon la version du client.
+	local frames = {
+		_G.MiniMapMailFrame,
+		MinimapCluster and MinimapCluster.MailFrame,
+		MinimapCluster and MinimapCluster.IndicatorFrame and MinimapCluster.IndicatorFrame.MailFrame,
+	}
+	for _, f in ipairs(frames) do
+		if f and f.Hide then f:Hide() end
+	end
+	if GameTooltip:IsShown() then
+		local owner = GameTooltip:GetOwner()
+		for _, f in ipairs(frames) do
+			if owner == f then GameTooltip:Hide() end
+		end
 	end
 end
 
