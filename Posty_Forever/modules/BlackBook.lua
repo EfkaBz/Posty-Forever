@@ -8,7 +8,6 @@ Postal_BlackBook.description2 = L[ [[|cFFFFCC00*|r This module will list your co
 -- luacheck: globals AUTOCOMPLETE_FLAG_ALL AUTOCOMPLETE_FLAG_BNET AUTOCOMPLETE_FLAG_NONE AUTOCOMPLETE_FLAG_FRIEND AUTOCOMPLETE_FLAG_IN_GUILD
 
 local Postal_BlackBookButton
-local numFriendsOnList = 0
 local sorttable = {}
 local ignoresortlocale = {
 	["koKR"] = true,
@@ -453,14 +452,17 @@ function Postal_BlackBook.RemoveContact(dropdownbutton, arg1, arg2, checked)
 	end
 end
 
--- Friends shown in the menu: in-game friends + Battle.net friends currently playing this WoW version
-local friendLabels = {}
+-- Amis affiches dans le menu : amis du jeu et tous les amis Battle.net, meme
+-- deconnectes. Entrees : { name, label, order, sortKey } ; name est nil quand
+-- aucun personnage de l'ami n'est connu (ligne grisee).
+local friendEntries = {}
 
-local function AddFriendEntry(seen, name, label)
-	if not name or name == "" or seen[name] then return end
-	seen[name] = true
-	sorttable[#sorttable + 1] = name
-	friendLabels[name] = label or name
+local function AddFriendEntry(seen, name, label, order, sortKey)
+	if name then
+		if name == "" or seen[name] then return end
+		seen[name] = true
+	end
+	friendEntries[#friendEntries + 1] = { name = name, label = label, order = order, sortKey = strlower(sortKey or name or "") }
 end
 
 -- Builds "Name" or "Name-Realm" depending on whether the character is on our realm
@@ -507,9 +509,31 @@ local function IsMailableGameAccount(g)
 	return true
 end
 
+-- Dernier personnage postable vu pour un ami Battle.net (meme faction, meme
+-- version du jeu) : le jeu ne donne aucun personnage pour un ami deconnecte.
+-- Renvoie le nom d'expedition et la classe, ou nil.
+function Postal:LastFriendChar(battleTag)
+	local friend = battleTag and self.db.global.BNetFriendAlts[battleTag]
+	if not friend then return nil end
+	local myFaction = UnitFactionGroup("player")
+	local me = self:PlayerName()
+	local bestName, bestClass, bestTime
+	for key, data in pairs(friend.chars or {}) do
+		local charName, realmName = strsplit("|", key)
+		local f, _, c, proj, seenAt = strsplit("|", data)
+		local projOK = not WOW_PROJECT_ID or not proj or proj == "" or tonumber(proj) == WOW_PROJECT_ID
+		local factionOK = not f or f == "" or not myFaction or f == myFaction
+		local mail = MailNameFor(charName, realmName)
+		local t = tonumber(seenAt) or 0
+		if projOK and factionOK and mail and mail ~= me and (not bestTime or t > bestTime) then
+			bestName, bestClass, bestTime = mail, c, t
+		end
+	end
+	return bestName, bestClass
+end
+
 function Postal_BlackBook:SortAndCountNumFriends()
-	wipe(sorttable)
-	wipe(friendLabels)
+	wipe(friendEntries)
 	local seen = {}
 
 	-- In-game (character) friends
@@ -518,61 +542,97 @@ function Postal_BlackBook:SortAndCountNumFriends()
 			local fi = C_FriendList.GetFriendInfoByIndex(i)
 			if fi and fi.name then
 				local label = fi.connected and FriendDisplayName(fi.name) or ("|cff808080"..FriendDisplayName(fi.name).."|r")
-				AddFriendEntry(seen, fi.name, label)
+				AddFriendEntry(seen, fi.name, label, fi.connected and 1 or 2)
 			end
 		end
 	elseif GetNumFriends then
 		for i = 1, (GetNumFriends() or 0) do
 			local name, _, _, _, connected = GetFriendInfo(i)
-			if name then AddFriendEntry(seen, name, connected and FriendDisplayName(name) or ("|cff808080"..FriendDisplayName(name).."|r")) end
-		end
-	end
-
-	-- Battle.net friends playing WoW right now
-	if BNGetNumFriends then
-		local numBNet = BNGetNumFriends() or 0
-		for i = 1, numBNet do
-			if C_BattleNet and C_BattleNet.GetFriendAccountInfo then
-				local acc = C_BattleNet.GetFriendAccountInfo(i)
-				if acc then
-					local tag = acc.accountName or (acc.battleTag and strsplit("#", acc.battleTag)) or ""
-					local numGame = C_BattleNet.GetFriendNumGameAccounts and C_BattleNet.GetFriendNumGameAccounts(i) or 0
-					if numGame > 0 then
-						for j = 1, numGame do
-							local g = C_BattleNet.GetFriendGameAccountInfo(i, j)
-							if IsMailableGameAccount(g) then
-								local name = MailNameFor(g.characterName, g.realmName)
-								AddFriendEntry(seen, name, format("%s |cff82c5ff(%s)|r", FriendDisplayName(name), tag))
-							end
-						end
-					elseif IsMailableGameAccount(acc.gameAccountInfo) then
-						local g = acc.gameAccountInfo
-						local name = MailNameFor(g.characterName, g.realmName)
-						AddFriendEntry(seen, name, format("%s |cff82c5ff(%s)|r", FriendDisplayName(name), tag))
-					end
-				end
-			elseif BNGetFriendInfo then
-				local _, presenceName, battleTag, _, toonName, toonID, client, isOnline = BNGetFriendInfo(i)
-				if isOnline and toonName and client == BNET_CLIENT_WOW then
-					local realmName
-					if BNGetGameAccountInfo and toonID then
-						realmName = select(4, BNGetGameAccountInfo(toonID))
-					end
-					local name = MailNameFor(toonName, realmName)
-					local tag = presenceName or (battleTag and strsplit("#", battleTag)) or ""
-					AddFriendEntry(seen, name, format("%s |cff82c5ff(%s)|r", FriendDisplayName(name), tag))
-				end
+			if name then
+				AddFriendEntry(seen, name, connected and FriendDisplayName(name) or ("|cff808080"..FriendDisplayName(name).."|r"), connected and 1 or 2)
 			end
 		end
 	end
 
-	local numFriends = #sorttable
-	-- Sort the list
-	if numFriends > 0 and not ignoresortlocale[GetLocale()] then table.sort(sorttable) end
+	local function AddOnline(charName, realmName, tag)
+		local name = MailNameFor(charName, realmName)
+		AddFriendEntry(seen, name, format("%s |cff82c5ff(%s)|r", FriendDisplayName(name), tag), 1)
+	end
+	-- Ami sans personnage joignable en jeu : son dernier personnage connu
+	local function AddOffline(battleTag, tag)
+		local name = Postal:LastFriendChar(battleTag)
+		if name then
+			AddFriendEntry(seen, name, format("|cff808080%s (%s)|r", (strmatch(name, "^([^%-]+)") or name), tag), 2)
+		else
+			AddFriendEntry(seen, nil, format("%s - %s", tag, L["no known character"]), 3, battleTag or tag)
+		end
+	end
 
-	-- Store upvalue
-	numFriendsOnList = numFriends
-	return numFriends
+	-- Battle.net friends, online or not
+	local numBNet = BNGetNumFriends and BNGetNumFriends() or 0
+	for i = 1, numBNet do
+		if C_BattleNet and C_BattleNet.GetFriendAccountInfo then
+			local acc = C_BattleNet.GetFriendAccountInfo(i)
+			if acc then
+				local tag = acc.accountName or (acc.battleTag and (strsplit("#", acc.battleTag))) or ""
+				local numGame = C_BattleNet.GetFriendNumGameAccounts and C_BattleNet.GetFriendNumGameAccounts(i) or 0
+				local found = false
+				for j = 1, numGame do
+					local g = C_BattleNet.GetFriendGameAccountInfo(i, j)
+					if IsMailableGameAccount(g) then
+						found = true
+						AddOnline(g.characterName, g.realmName, tag)
+					end
+				end
+				local g = acc.gameAccountInfo
+				if not found and IsMailableGameAccount(g) then
+					found = true
+					AddOnline(g.characterName, g.realmName, tag)
+				end
+				if not found then AddOffline(acc.battleTag, tag) end
+			end
+		elseif BNGetFriendInfo then
+			local _, presenceName, battleTag, _, toonName, toonID, client, isOnline = BNGetFriendInfo(i)
+			local tag = presenceName or (battleTag and (strsplit("#", battleTag))) or ""
+			if isOnline and toonName and client == BNET_CLIENT_WOW then
+				local realmName
+				if BNGetGameAccountInfo and toonID then
+					realmName = select(4, BNGetGameAccountInfo(toonID))
+				end
+				AddOnline(toonName, realmName, tag)
+			else
+				AddOffline(battleTag, tag)
+			end
+		end
+	end
+	-- Battle.net indisponible : les amis deja memorises restent proposes
+	if numBNet == 0 then
+		for battleTag, friend in pairs(Postal.db.global.BNetFriendAlts) do
+			if Postal:LastFriendChar(battleTag) then
+				AddOffline(battleTag, friend.name or (strsplit("#", battleTag)))
+			end
+		end
+	end
+
+	-- Connectes d'abord, puis deconnectes, puis amis sans personnage connu
+	table.sort(friendEntries, function(a, b)
+		if a.order ~= b.order then return a.order < b.order end
+		return a.sortKey < b.sortKey
+	end)
+	return #friendEntries
+end
+
+-- Ajoute au menu les amis first..last de friendEntries
+local function AddFriendButtons(info, level, first, last)
+	for i = first, math.min(last, #friendEntries) do
+		local e = friendEntries[i]
+		info.text = e.label
+		info.disabled = not e.name or nil
+		info.func = e.name and Postal_BlackBook.SetSendMailName or nil
+		info.arg1 = e.name
+		PostyDDM_AddButton(info, level)
+	end
+	info.disabled = nil
 end
 
 -- Rerolls d'amis Battle.net ---------------------------------------------------
@@ -905,13 +965,7 @@ elseif PostyDDM_MENU_VALUE == "allalt" then
 
 			-- 25 or less, don't need multi level menus
 			if numFriends > 0 and numFriends <= 25 then
-				for i = 1, numFriends do
-					local name = sorttable[i]
-					info.text = friendLabels[name] or name
-					info.func = Postal_BlackBook.SetSendMailName
-					info.arg1 = name
-					PostyDDM_AddButton(info, level)
-				end
+				AddFriendButtons(info, level, 1, numFriends)
 			elseif numFriends > 25 then
 				-- More than 25 people, split the list into multiple sublists of 25
 				info.hasArrow = 1
@@ -1163,15 +1217,8 @@ elseif PostyDDM_MENU_VALUE == "allalt" then
 
 		elseif strfind(PostyDDM_MENU_VALUE, "fpart") then
 			local startIndex = tonumber(strmatch(PostyDDM_MENU_VALUE, "fpart(%d+)")) * 25 - 24
-			local endIndex = math.min(startIndex+24, numFriendsOnList)
 			Postal_BlackBook:SortAndCountNumFriends()
-			for i = startIndex, endIndex do
-				local name = sorttable[i]
-				info.text = friendLabels[name] or name
-				info.func = Postal_BlackBook.SetSendMailName
-				info.arg1 = name
-				PostyDDM_AddButton(info, level)
-			end
+			AddFriendButtons(info, level, startIndex, startIndex + 24)
 
 		elseif strfind(PostyDDM_MENU_VALUE, "gpart") then
 			local startIndex = tonumber(strmatch(PostyDDM_MENU_VALUE, "gpart(%d+)")) * 25 - 24

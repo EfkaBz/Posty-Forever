@@ -307,6 +307,11 @@ local function FriendsList()
 				and (not g.factionName or g.factionName == myFaction) then
 				local tag = acc.accountName or (acc.battleTag and strsplit("#", acc.battleTag)) or ""
 				add(g.characterName, ClassFile(g.className), format("%s |cff82c5ff(%s)|r", g.characterName, tag))
+			elseif acc and Postal.LastFriendChar then
+				-- Ami deconnecte : son dernier personnage connu
+				local name, class = Postal:LastFriendChar(acc.battleTag)
+				local tag = acc.accountName or (acc.battleTag and (strsplit("#", acc.battleTag))) or ""
+				if name then add(name, class ~= "" and class or nil, format("|cff808080%s (%s)|r", name, tag)) end
 			end
 		end
 	end
