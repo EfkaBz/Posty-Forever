@@ -289,7 +289,15 @@ function Postal_Express:OnTooltipSetItem(tooltip, ...)
 end
 
 function Postal_Express:ContainerFrameItemButtonOnModifiedClick(bag, slot, button)
-	if button == "LeftButton" and IsAltKeyDown() and SendMailFrame:IsVisible() and not CursorHasItem() then
+	-- Sur retail, le hook de HandleModifiedItemClick ne peut pas etre retire :
+	-- l'option est donc verifiee a chaque clic (effet immediat, sans /reload).
+	if not Postal.db.profile.Express.EnableAltClick then return end
+	-- Modificateur SEUL : Ctrl+Alt+clic ou Maj+Alt+clic appartiennent a
+	-- d'autres addons (ex. Bag Lock) et ne doivent jamais envoyer l'objet.
+	local alt, ctrl, shift = IsAltKeyDown(), IsControlKeyDown(), IsShiftKeyDown()
+	local altOnly = alt and not ctrl and not shift
+	local ctrlOnly = ctrl and not alt and not shift
+	if button == "LeftButton" and altOnly and SendMailFrame:IsVisible() and not CursorHasItem() then
 		local texture, count
 		if Postal.WOWBCClassic then
 			texture = select(1, GetContainerItemInfo(bag, slot))
@@ -322,7 +330,7 @@ function Postal_Express:ContainerFrameItemButtonOnModifiedClick(bag, slot, butto
 				end
 			end
 		end
-	elseif button == "LeftButton" and IsControlKeyDown() and SendMailFrame:IsVisible() and not CursorHasItem() then
+	elseif button == "LeftButton" and ctrlOnly and SendMailFrame:IsVisible() and not CursorHasItem() then
 		local itemid
 		if Postal.WOWBCClassic then
 			itemid = GetContainerItemID(bag, slot)
