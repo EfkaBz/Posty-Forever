@@ -69,6 +69,10 @@ function Postal_BlackBook:OnEnable()
 		self:RawHookScript(SendMailNameEditBox, "OnChar")
 	end
 	self:HookScript(SendMailNameEditBox, "OnEditFocusGained")
+	if SendMailCostMoneyFrame then
+		if SendMailFrame_Update then self:SecureHook("SendMailFrame_Update", "FitPostage") end
+		self:HookScript(SendMailFrame, "OnShow", "FitPostage")
+	end
 	if AutoComplete_Update then self:SecureHook("AutoComplete_Update") end
 	if Postal.WOWBCClassic then
 		self:RegisterEvent("MAIL_SHOW")
@@ -101,12 +105,39 @@ function Postal_BlackBook:OnEnable()
 
 	-- For enabling after a disable
 	Postal_BlackBookButton:Show()
+	self:FitPostage()
+end
+
+-- "Frais de port :" et son montant sont alignes a droite, sur la meme ligne que
+-- la fleche du carnet : trop larges (texte traduit, prix avec pieces jointes),
+-- ils passaient dessous. On les reduit juste assez pour tenir a cote.
+function Postal_BlackBook:FitPostage()
+	local cost = SendMailCostMoneyFrame
+	if not cost then return end
+	local scale = 1
+	if Postal_BlackBookButton:IsShown() then
+		local label
+		for _, region in ipairs({ cost:GetRegions() }) do
+			if region:GetObjectType() == "FontString" and region:GetText() == SEND_MAIL_COST then label = region end
+		end
+		local right, left = SendMailFrame:GetRight(), Postal_BlackBookButton:GetRight()
+		if not label or not right or not left then return end
+		-- 4 : marge droite d'origine ; 3 : ecart entre le texte et le montant
+		local needed = label:GetStringWidth() + 3 + cost:GetWidth()
+		if needed <= 0 then return end
+		scale = max(0.6, min(1, (right - 4 - left) / needed))
+	end
+	-- Centre vertical d'origine (y = -34, hauteur 13), quelle que soit l'echelle
+	cost:SetScale(scale)
+	cost:ClearAllPoints()
+	cost:SetPoint("RIGHT", SendMailFrame, "TOPRIGHT", -4 / scale, -40.5 / scale)
 end
 
 function Postal_BlackBook:OnDisable()
 	-- Disabling modules unregisters all events/hook automatically
 	if SendMailNameEditBox.SetHistoryLines then SendMailNameEditBox:SetHistoryLines(1) end
 	Postal_BlackBookButton:Hide()
+	self:FitPostage()
 	SendMailNameEditBox.autoCompleteParams = AUTOCOMPLETE_LIST.MAIL
 end
 
