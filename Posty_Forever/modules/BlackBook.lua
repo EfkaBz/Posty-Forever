@@ -17,6 +17,11 @@ local ignoresortlocale = {
 local enableAltsMenu = true
 local MailNameFor -- defini plus bas, utilise aussi par l'auto-completion
 local enableAllAltsMenu = true
+-- Le client 1.60.1 n'a plus ces constantes globales : elles sont dans Enum.AutoCompleteEntryFlag
+local EntryFlag = Enum and Enum.AutoCompleteEntryFlag or {}
+local AUTOCOMPLETE_FLAG_IN_GUILD = AUTOCOMPLETE_FLAG_IN_GUILD or EntryFlag.InGuild or 2
+local AUTOCOMPLETE_FLAG_FRIEND = AUTOCOMPLETE_FLAG_FRIEND or EntryFlag.Friend or 4
+local AUTOCOMPLETE_FLAG_BNET = AUTOCOMPLETE_FLAG_BNET or EntryFlag.Bnet or 8
 local Postal_BlackBook_Autocomplete_Flags = {
 	include = AUTOCOMPLETE_FLAG_ALL,
 	exclude = AUTOCOMPLETE_FLAG_BNET,

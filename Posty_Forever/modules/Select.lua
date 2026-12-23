@@ -229,7 +229,7 @@ function Postal_Select:GetUniqueID(index)
 	textCreated = textCreated or 0
 	canReply = canReply or 0
 	isGM = isGM or 0
-	return format("%s%s%s%s%s%s%d%d%d%d%d", packageIcon, stationeryIcon, sender, subject, money, CODAmount, hasItem, wasReturned, textCreated, canReply, isGM)
+	return format("%s%s%s%s%s%s%s%s%s%s%s", packageIcon, stationeryIcon, sender, subject, money, CODAmount, tostring(hasItem), tostring(wasReturned), tostring(textCreated), tostring(canReply), tostring(isGM)) -- vrai/faux ou 1/0 selon le client
 end
 
 function Postal_Select:BuildUniqueIDs()
