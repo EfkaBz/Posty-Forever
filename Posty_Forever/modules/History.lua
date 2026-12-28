@@ -293,19 +293,9 @@ StaticPopupDialogs["POSTY_HISTORY_CLEAR"] = {
 	showAlert = 1,
 }
 
-StaticPopupDialogs["POSTY_RELOAD_THEME"] = {
-	text = L["Reload the UI to apply the theme?"],
-	button1 = ACCEPT,
-	button2 = CANCEL,
-	OnAccept = function() ReloadUI() end,
-	timeout = 0,
-	whileDead = 1,
-	hideOnEscape = 1,
-}
-
 local function build()
 	S = Postal.Skin
-	S.ApplyTheme(Postal.db.global.Theme)
+	S.ApplyTheme()
 	local C = S.C
 	local W, H = 600, 470
 	frame = S.Window("PostyForeverHistoryFrame", UIParent, W, H,
@@ -329,21 +319,6 @@ local function build()
 		ver:SetPoint("LEFT", frame.title, "RIGHT", 8, -1)
 		ver:SetText("v" .. (Postal.version or ""))
 	end
-
-	-- Theme, dans la barre de titre
-	local themes = {
-		{ "default", L["Default theme"], L["Default theme"] },
-		{ "forever", "Forever", "Forever" },
-	}
-	local theme = S.Dropdown(frame.titleBar, themes, 120, 140,
-		function() return Postal.db.global.Theme or "default" end,
-		function(v)
-			if v == (Postal.db.global.Theme or "default") then return end
-			Postal.db.global.Theme = v
-			StaticPopup_Show("POSTY_RELOAD_THEME")
-		end, L["Theme (reloads the UI)"])
-	theme:SetPoint("RIGHT", frame.corner, "LEFT", S.FOREVER and -6 or -10, 0)
-	theme:SetFrameLevel(frame.titleBar:GetFrameLevel() + 5)
 
 	-- Barre d'outils : recherche, compteur, vider
 	local pad = S.FOREVER and 18 or 14

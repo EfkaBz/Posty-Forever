@@ -1,4 +1,4 @@
--- Posty (Forever) : textes de l'historique des envois, du theme et des commandes.
+-- Posty (Forever) : textes de l'historique, du panneau d'envoi et des commandes.
 -- Ajoutes a AceLocale (langue du client) et a PostyForever_Translations (langue
 -- forcee depuis le menu de Posty).
 local AL3 = LibStub("AceLocale-3.0")
@@ -13,6 +13,10 @@ local USAGE = "Usage: /posty [help | history | version [on|off]]"
 local T = {}
 
 T.enUS = {
+	["Minimalist"] = true,
+	["Shows only the buttons next to the mail window, without the panel."] = true,
+	["Items"] = true,
+	["Recipients"] = true,
 	["History"] = "Sent Mail History",
 	["Keeps a history of the mail you send: date, recipient, subject, items and gold."] = true,
 	[DESC2] = true,
@@ -30,9 +34,6 @@ T.enUS = {
 	["Open the Send Mail tab of a mailbox to use this recipient."] = true,
 	["DATE_FORMAT"] = "%m/%d/%Y %H:%M",
 	["from %s"] = true,
-	["Default theme"] = "Default",
-	["Theme (reloads the UI)"] = true,
-	["Reload the UI to apply the theme?"] = true,
 	["Recording is off: enable History in the Posty menu."] = "Recording is off: enable Sent Mail History in the Posty menu.",
 	["Click: recipient  -  Right-click: remove  -  Shift-click an item: link"] = true,
 	["Mails kept"] = true,
@@ -42,6 +43,10 @@ T.enUS = {
 }
 
 T.frFR = {
+	["Minimalist"] = "Minimaliste",
+	["Shows only the buttons next to the mail window, without the panel."] = "N'affiche que les boutons à côté du courrier, sans le panneau.",
+	["Items"] = "Objets",
+	["Recipients"] = "Destinataires",
 	["History"] = "Historique des envois",
 	["Keeps a history of the mail you send: date, recipient, subject, items and gold."] = "Garde un historique des courriers envoyés : date, destinataire, objet, pièces jointes et or.",
 	[DESC2] = [[|cFFFFCC00*|r Ouvrez-le avec /posty history, depuis le menu de Posty ou depuis le menu des addons du jeu.
@@ -61,9 +66,6 @@ T.frFR = {
 	["Open the Send Mail tab of a mailbox to use this recipient."] = "Ouvrez l'onglet Envoyer d'une boîte aux lettres pour utiliser ce destinataire.",
 	["DATE_FORMAT"] = "%d/%m/%Y %H:%M",
 	["from %s"] = "par %s",
-	["Default theme"] = "Par défaut",
-	["Theme (reloads the UI)"] = "Thème (recharge l'interface)",
-	["Reload the UI to apply the theme?"] = "Recharger l'interface pour appliquer le thème ?",
 	["Recording is off: enable History in the Posty menu."] = "Enregistrement arrêté : activez Historique des envois dans le menu de Posty.",
 	["Click: recipient  -  Right-click: remove  -  Shift-click an item: link"] = "Clic : destinataire  -  Clic droit : retirer  -  Maj-clic sur un objet : lien",
 	["Mails kept"] = "Courriers conservés",
@@ -73,6 +75,10 @@ T.frFR = {
 }
 
 T.deDE = {
+	["Minimalist"] = "Minimalistisch",
+	["Shows only the buttons next to the mail window, without the panel."] = "Zeigt nur die Schaltflächen neben dem Postfenster, ohne das Fenster.",
+	["Items"] = "Gegenstände",
+	["Recipients"] = "Empfänger",
 	["History"] = "Versandverlauf",
 	["Keeps a history of the mail you send: date, recipient, subject, items and gold."] = "Speichert einen Verlauf deiner versendeten Post: Datum, Empfänger, Betreff, Gegenstände und Gold.",
 	[DESC2] = [[|cFFFFCC00*|r Öffnen mit /posty history, über das Posty-Menü oder das Addon-Menü des Spiels.
@@ -92,9 +98,6 @@ T.deDE = {
 	["Open the Send Mail tab of a mailbox to use this recipient."] = "Öffne den Reiter Senden eines Briefkastens, um diesen Empfänger zu verwenden.",
 	["DATE_FORMAT"] = "%d.%m.%Y %H:%M",
 	["from %s"] = "von %s",
-	["Default theme"] = "Standard",
-	["Theme (reloads the UI)"] = "Design (lädt die Oberfläche neu)",
-	["Reload the UI to apply the theme?"] = "Oberfläche neu laden, um das Design anzuwenden?",
 	["Recording is off: enable History in the Posty menu."] = "Aufzeichnung aus: aktiviere Versandverlauf im Posty-Menü.",
 	["Click: recipient  -  Right-click: remove  -  Shift-click an item: link"] = "Klick: Empfänger  -  Rechtsklick: entfernen  -  Umschalt-Klick auf Gegenstand: Link",
 	["Mails kept"] = "Gespeicherte Briefe",
@@ -104,6 +107,10 @@ T.deDE = {
 }
 
 T.esES = {
+	["Minimalist"] = "Minimalista",
+	["Shows only the buttons next to the mail window, without the panel."] = "Muestra solo los botones junto a la ventana del correo, sin el panel.",
+	["Items"] = "Objetos",
+	["Recipients"] = "Destinatarios",
 	["History"] = "Historial de envíos",
 	["Keeps a history of the mail you send: date, recipient, subject, items and gold."] = "Guarda un historial del correo que envías: fecha, destinatario, asunto, objetos y oro.",
 	[DESC2] = [[|cFFFFCC00*|r Ábrelo con /posty history, desde el menú de Posty o desde el menú de addons del juego.
@@ -123,9 +130,6 @@ T.esES = {
 	["Open the Send Mail tab of a mailbox to use this recipient."] = "Abre la pestaña Enviar de un buzón para usar este destinatario.",
 	["DATE_FORMAT"] = "%d/%m/%Y %H:%M",
 	["from %s"] = "de %s",
-	["Default theme"] = "Por defecto",
-	["Theme (reloads the UI)"] = "Tema (recarga la interfaz)",
-	["Reload the UI to apply the theme?"] = "¿Recargar la interfaz para aplicar el tema?",
 	["Recording is off: enable History in the Posty menu."] = "Registro desactivado: activa Historial de envíos en el menú de Posty.",
 	["Click: recipient  -  Right-click: remove  -  Shift-click an item: link"] = "Clic: destinatario  -  Clic derecho: quitar  -  Mayús-clic en objeto: enlace",
 	["Mails kept"] = "Correos guardados",
@@ -135,6 +139,10 @@ T.esES = {
 }
 
 T.itIT = {
+	["Minimalist"] = "Minimalista",
+	["Shows only the buttons next to the mail window, without the panel."] = "Mostra solo i pulsanti accanto alla finestra della posta, senza il pannello.",
+	["Items"] = "Oggetti",
+	["Recipients"] = "Destinatari",
 	["History"] = "Cronologia invii",
 	["Keeps a history of the mail you send: date, recipient, subject, items and gold."] = "Conserva una cronologia della posta inviata: data, destinatario, oggetto, allegati e oro.",
 	[DESC2] = [[|cFFFFCC00*|r Aprila con /posty history, dal menu di Posty o dal menu degli addon del gioco.
@@ -154,9 +162,6 @@ T.itIT = {
 	["Open the Send Mail tab of a mailbox to use this recipient."] = "Apri la scheda Invia di una cassetta postale per usare questo destinatario.",
 	["DATE_FORMAT"] = "%d/%m/%Y %H:%M",
 	["from %s"] = "da %s",
-	["Default theme"] = "Predefinito",
-	["Theme (reloads the UI)"] = "Tema (ricarica l'interfaccia)",
-	["Reload the UI to apply the theme?"] = "Ricaricare l'interfaccia per applicare il tema?",
 	["Recording is off: enable History in the Posty menu."] = "Registrazione disattivata: attiva Cronologia invii nel menu di Posty.",
 	["Click: recipient  -  Right-click: remove  -  Shift-click an item: link"] = "Clic: destinatario  -  Clic destro: rimuovi  -  Maiusc-clic su oggetto: link",
 	["Mails kept"] = "Lettere conservate",
@@ -166,6 +171,10 @@ T.itIT = {
 }
 
 T.ptBR = {
+	["Minimalist"] = "Minimalista",
+	["Shows only the buttons next to the mail window, without the panel."] = "Mostra apenas os botões ao lado da janela do correio, sem o painel.",
+	["Items"] = "Itens",
+	["Recipients"] = "Destinatários",
 	["History"] = "Histórico de envios",
 	["Keeps a history of the mail you send: date, recipient, subject, items and gold."] = "Mantém um histórico do correio enviado: data, destinatário, assunto, itens e ouro.",
 	[DESC2] = [[|cFFFFCC00*|r Abra com /posty history, pelo menu do Posty ou pelo menu de addons do jogo.
@@ -185,9 +194,6 @@ T.ptBR = {
 	["Open the Send Mail tab of a mailbox to use this recipient."] = "Abra a aba Enviar de uma caixa de correio para usar este destinatário.",
 	["DATE_FORMAT"] = "%d/%m/%Y %H:%M",
 	["from %s"] = "por %s",
-	["Default theme"] = "Padrão",
-	["Theme (reloads the UI)"] = "Tema (recarrega a interface)",
-	["Reload the UI to apply the theme?"] = "Recarregar a interface para aplicar o tema?",
 	["Recording is off: enable History in the Posty menu."] = "Registro desativado: ative Histórico de envios no menu do Posty.",
 	["Click: recipient  -  Right-click: remove  -  Shift-click an item: link"] = "Clique: destinatário  -  Clique direito: remover  -  Shift-clique em item: link",
 	["Mails kept"] = "Cartas mantidas",
@@ -197,6 +203,10 @@ T.ptBR = {
 }
 
 T.ruRU = {
+	["Minimalist"] = "Минимализм",
+	["Shows only the buttons next to the mail window, without the panel."] = "Показывать только кнопки рядом с окном почты, без панели.",
+	["Items"] = "Предметы",
+	["Recipients"] = "Получатели",
 	["History"] = "История отправки",
 	["Keeps a history of the mail you send: date, recipient, subject, items and gold."] = "Хранит историю отправленной почты: дата, получатель, тема, предметы и золото.",
 	[DESC2] = [[|cFFFFCC00*|r Открыть: /posty history, меню Posty или меню модификаций игры.
@@ -216,9 +226,6 @@ T.ruRU = {
 	["Open the Send Mail tab of a mailbox to use this recipient."] = "Откройте вкладку «Отправить» почтового ящика, чтобы выбрать этого получателя.",
 	["DATE_FORMAT"] = "%d.%m.%Y %H:%M",
 	["from %s"] = "от %s",
-	["Default theme"] = "По умолчанию",
-	["Theme (reloads the UI)"] = "Тема (перезагрузка интерфейса)",
-	["Reload the UI to apply the theme?"] = "Перезагрузить интерфейс, чтобы применить тему?",
 	["Recording is off: enable History in the Posty menu."] = "Запись выключена: включите «История отправки» в меню Posty.",
 	["Click: recipient  -  Right-click: remove  -  Shift-click an item: link"] = "Щелчок: получатель  -  Правый щелчок: удалить  -  Shift-щелчок по предмету: ссылка",
 	["Mails kept"] = "Хранить писем",
@@ -228,6 +235,10 @@ T.ruRU = {
 }
 
 T.koKR = {
+	["Minimalist"] = "간단히",
+	["Shows only the buttons next to the mail window, without the panel."] = "패널 없이 우편 창 옆에 버튼만 표시합니다.",
+	["Items"] = "아이템",
+	["Recipients"] = "받는 사람",
 	["History"] = "발송 기록",
 	["Keeps a history of the mail you send: date, recipient, subject, items and gold."] = "보낸 우편의 기록을 저장합니다: 날짜, 받는 사람, 제목, 아이템, 골드.",
 	[DESC2] = [[|cFFFFCC00*|r /posty history, Posty 메뉴 또는 게임의 애드온 메뉴에서 엽니다.
@@ -247,9 +258,6 @@ T.koKR = {
 	["Open the Send Mail tab of a mailbox to use this recipient."] = "이 받는 사람을 사용하려면 우체통의 보내기 탭을 여세요.",
 	["DATE_FORMAT"] = "%Y-%m-%d %H:%M",
 	["from %s"] = "%s 발송",
-	["Default theme"] = "기본",
-	["Theme (reloads the UI)"] = "테마 (UI 재시작)",
-	["Reload the UI to apply the theme?"] = "테마를 적용하려면 UI를 재시작하시겠습니까?",
 	["Recording is off: enable History in the Posty menu."] = "기록 꺼짐: Posty 메뉴에서 발송 기록을 켜세요.",
 	["Click: recipient  -  Right-click: remove  -  Shift-click an item: link"] = "클릭: 받는 사람  -  오른쪽 클릭: 삭제  -  아이템 Shift-클릭: 링크",
 	["Mails kept"] = "보관할 우편 수",
@@ -259,6 +267,10 @@ T.koKR = {
 }
 
 T.zhCN = {
+	["Minimalist"] = "简洁",
+	["Shows only the buttons next to the mail window, without the panel."] = "只在邮件窗口旁显示按钮，不显示面板。",
+	["Items"] = "物品",
+	["Recipients"] = "收件人",
 	["History"] = "发件记录",
 	["Keeps a history of the mail you send: date, recipient, subject, items and gold."] = "保存你发出的邮件记录：日期、收件人、主题、物品和金币。",
 	[DESC2] = [[|cFFFFCC00*|r 通过 /posty history、Posty 菜单或游戏的插件菜单打开。
@@ -278,9 +290,6 @@ T.zhCN = {
 	["Open the Send Mail tab of a mailbox to use this recipient."] = "请打开邮箱的发送页以使用此收件人。",
 	["DATE_FORMAT"] = "%Y-%m-%d %H:%M",
 	["from %s"] = "由 %s 发送",
-	["Default theme"] = "默认",
-	["Theme (reloads the UI)"] = "主题（重载界面）",
-	["Reload the UI to apply the theme?"] = "重载界面以应用主题？",
 	["Recording is off: enable History in the Posty menu."] = "记录已关闭：请在 Posty 菜单中启用发件记录。",
 	["Click: recipient  -  Right-click: remove  -  Shift-click an item: link"] = "点击：收件人  -  右键：删除  -  Shift-点击物品：链接",
 	["Mails kept"] = "保留邮件数",
@@ -290,6 +299,10 @@ T.zhCN = {
 }
 
 T.zhTW = {
+	["Minimalist"] = "簡潔",
+	["Shows only the buttons next to the mail window, without the panel."] = "只在郵件視窗旁顯示按鈕，不顯示面板。",
+	["Items"] = "物品",
+	["Recipients"] = "收件人",
 	["History"] = "寄件紀錄",
 	["Keeps a history of the mail you send: date, recipient, subject, items and gold."] = "保存你寄出的郵件紀錄：日期、收件人、主旨、物品和金幣。",
 	[DESC2] = [[|cFFFFCC00*|r 透過 /posty history、Posty 選單或遊戲的插件選單開啟。
@@ -309,9 +322,6 @@ T.zhTW = {
 	["Open the Send Mail tab of a mailbox to use this recipient."] = "請開啟郵箱的寄件頁以使用此收件人。",
 	["DATE_FORMAT"] = "%Y-%m-%d %H:%M",
 	["from %s"] = "由 %s 寄出",
-	["Default theme"] = "預設",
-	["Theme (reloads the UI)"] = "主題（重新載入介面）",
-	["Reload the UI to apply the theme?"] = "重新載入介面以套用主題？",
 	["Recording is off: enable History in the Posty menu."] = "紀錄已關閉：請在 Posty 選單中啟用寄件紀錄。",
 	["Click: recipient  -  Right-click: remove  -  Shift-click an item: link"] = "點擊：收件人  -  右鍵：刪除  -  Shift-點擊物品：連結",
 	["Mails kept"] = "保留郵件數",

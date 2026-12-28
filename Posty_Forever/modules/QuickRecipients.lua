@@ -1,6 +1,6 @@
--- Posty (Forever) - Destinataires rapides : une colonne de boutons a droite des
--- boutons de pieces jointes rapides, avec vos rerolls et les personnes que vous
--- epinglez (amis, guilde, contacts, recents). Un clic remplit le champ "A :".
+-- Posty (Forever) - Destinataires rapides : section de droite du panneau d'envoi
+-- (core/Panel.lua), avec vos rerolls et les personnes que vous epinglez (amis,
+-- guilde, contacts, recents). Un clic remplit le champ "A :".
 local Postal = LibStub("AceAddon-3.0"):GetAddon("Posty_Forever")
 local QR = Postal:NewModule("QuickRecipients", "AceEvent-3.0")
 local L = LibStub("AceLocale-3.0"):GetLocale("Posty_Forever")
@@ -9,15 +9,15 @@ QR.description2 = L[ [[|cFFFFCC00*|r Left-click a name to put it in the To: fiel
 |cFFFFCC00*|r Right-click a name to remove it from the list.
 |cFFFFCC00*|r Use the + button to add friends, guild mates, contacts or recent recipients.]] ]
 
-local BUTTON_W, BUTTON_H, GAP = 120, 22, 1
+local ROW_W, ROW_H, GAP = 174, 22, 1
 local PAGE = 25
 
-local frame, addButton
-local buttons = {}
+local section -- section du panneau
+local views = {} -- "list" : liste du panneau ; "classic" : mode minimaliste
 
--- Theme Forever (interface de base du jeu) : petit panneau sombre a fine
--- bordure doree, et les boutons rouges du jeu (UIPanelButtonTemplate).
-local PAD = 6
+-- Mode minimaliste : l'affichage d'origine, petit panneau sombre a fine bordure
+-- doree et boutons rouges du jeu (UIPanelButtonTemplate).
+local CLASSIC_W, CLASSIC_PAD = 120, 6
 local BACKDROP = {
 	bgFile = "Interface/DialogFrame/UI-DialogBox-Background-Dark",
 	edgeFile = "Interface/DialogFrame/UI-DialogBox-Gold-Border",
@@ -119,16 +119,35 @@ end
 ---------------------------------------------------------------------------
 -- Interface
 ---------------------------------------------------------------------------
-local function CreateSkinnedButton(name, parent)
-	local b = CreateFrame("Button", name, parent, "UIPanelButtonTemplate")
-	b:SetSize(BUTTON_W, BUTTON_H)
+-- Ligne de liste du jeu : icone de classe, nom, surbrillance des listes d'amis
+local function CreateRow(parent)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(ROW_W, ROW_H)
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetSize(16, 16)
+	b.icon:SetPoint("LEFT", 4, 0)
+	b.text = b:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	b.text:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
+	b.text:SetPoint("RIGHT", -4, 0)
+	b.text:SetJustifyH("LEFT")
+	b.text:SetWordWrap(false)
+	b:SetFontString(b.text)
+	return b
+end
+
+local function CreateClassicButton(parent)
+	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+	b:SetSize(CLASSIC_W, ROW_H)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	b:SetNormalFontObject(GameFontNormalSmall)
 	b:SetHighlightFontObject(GameFontHighlightSmall)
 	b:SetText(" ")
 
 	b.icon = b:CreateTexture(nil, "ARTWORK")
-	b.icon:SetSize(BUTTON_H - 8, BUTTON_H - 8)
+	b.icon:SetSize(ROW_H - 8, ROW_H - 8)
 	b.icon:SetPoint("LEFT", 6, 0)
 
 	b.text = b:GetFontString()
@@ -136,7 +155,7 @@ local function CreateSkinnedButton(name, parent)
 	b.text:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
 	b.text:SetPoint("RIGHT", -6, 0)
 	b.text:SetJustifyH("LEFT")
-	if b.text.SetWordWrap then b.text:SetWordWrap(false) end
+	b.text:SetWordWrap(false)
 	return b
 end
 
@@ -161,6 +180,7 @@ local function Recipient_OnClick(self, button)
 	end
 	SendMailNameEditBox:SetText(entry.name)
 	SendMailNameEditBox:SetCursorPosition(0)
+	QR:UpdateSelected()
 	if SendMailSubjectEditBox then SendMailSubjectEditBox:SetFocus() end
 	if SendMailFrame_CanSend then pcall(SendMailFrame_CanSend) end
 end
@@ -183,52 +203,54 @@ local function Recipient_OnLeave(self)
 	GameTooltip:Hide()
 end
 
--- Place la colonne juste a droite du dernier bouton de pieces jointes visible
-local function Reposition()
-	if not frame then return end
-	frame:ClearAllPoints()
-	local right
-	local fs = frame:GetEffectiveScale()
-	local i = 1
-	while _G["Postal_QuickAttachButton"..i] do
-		local b = _G["Postal_QuickAttachButton"..i]
-		if b:IsShown() and b:GetRight() then
-			local r = b:GetRight() * b:GetEffectiveScale() / fs
-			if not right or r > right then right = r end
-		end
-		i = i + 1
-	end
-	local x = 2
-	if right and MailFrame:GetRight() then
-		x = right - MailFrame:GetRight() * MailFrame:GetEffectiveScale() / fs + 4
-	end
-	frame:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", x, 0)
+local function CurrentView()
+	return Postal.Panel:IsMinimal() and views.classic or views.list
 end
 
-local function Layout()
-	local maxRows = math.max(4, math.floor(((MailFrame:GetHeight() or 400) - 20 - PAD * 2) / (BUTTON_H + GAP)))
-	local all = {}
-	for _, b in ipairs(buttons) do if b:IsShown() then all[#all + 1] = b end end
-	all[#all + 1] = addButton
-	local cols = 1
-	for i, b in ipairs(all) do
-		local col = math.floor((i - 1) / maxRows)
-		local row = (i - 1) % maxRows
-		cols = math.max(cols, col + 1)
+-- Rerolls, personnes epinglees, puis le bouton Ajouter ; une nouvelle colonne
+-- commence quand la hauteur du courrier est atteinte.
+local function LayoutRows(height)
+	local view = CurrentView()
+	local classic = view == views.classic
+	local pad, width, space = 0, ROW_W, 6
+	if classic then
+		pad, width, space = CLASSIC_PAD, CLASSIC_W, GAP
+		height = height - 20 - 2 * pad - GAP
+	end
+	local maxRows = math.max(4, math.floor((height + GAP) / (ROW_H + GAP)))
+	local shown = {}
+	for _, b in ipairs(view.buttons) do if b:IsShown() then shown[#shown + 1] = b end end
+	shown[#shown + 1] = view.add
+	for i, b in ipairs(shown) do
+		local col, row = math.floor((i - 1) / maxRows), (i - 1) % maxRows
 		b:ClearAllPoints()
-		b:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + col * (BUTTON_W + GAP), -PAD - row * (BUTTON_H + GAP))
+		b:SetPoint("TOPLEFT", view.frame, "TOPLEFT", pad + col * (width + space), -pad - row * (ROW_H + GAP))
 	end
-	local rows = math.min(#all, maxRows)
-	frame:SetSize(PAD * 2 + cols * (BUTTON_W + GAP) - GAP, PAD * 2 + rows * (BUTTON_H + GAP) - GAP)
+	local cols, rows = math.ceil(#shown / maxRows), math.min(#shown, maxRows)
+	return 2 * pad + cols * (width + space) - space, 2 * pad + rows * (ROW_H + GAP) - GAP
 end
 
-function QR:Refresh()
-	if not frame then return end
-	local entries = GetEntries()
+-- Met en valeur (liste du panneau) la personne deja inscrite dans le champ "A :"
+function QR:UpdateSelected()
+	local current = SendMailNameEditBox:GetText() or ""
+	for _, b in ipairs(views.list.buttons) do
+		local on = b.entry ~= nil and SameName(b.entry.name, current)
+		if b.on ~= on then
+			b.on = on
+			if on then b:LockHighlight() else b:UnlockHighlight() end
+		end
+	end
+end
+
+local function FillRows()
+	local view = CurrentView()
+	views.list.frame:SetShown(view == views.list)
+	views.classic.frame:SetShown(view == views.classic)
+	local buttons, entries = view.buttons, GetEntries()
 	for i, e in ipairs(entries) do
 		local b = buttons[i]
 		if not b then
-			b = CreateSkinnedButton(nil, frame)
+			b = view.create(view.frame)
 			b:SetScript("OnClick", Recipient_OnClick)
 			b:SetScript("OnEnter", Recipient_OnEnter)
 			b:SetScript("OnLeave", Recipient_OnLeave)
@@ -237,32 +259,21 @@ function QR:Refresh()
 		b.entry = e
 		SetIcon(b, e.class)
 		-- Nom a la couleur de sa classe (lisible d'un coup d'oeil)
-		if e.class and (CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[e.class] or RAID_CLASS_COLORS[e.class]) then
-			local c = ClassColor(e.class)
-			b:SetText(format("|cff%.2x%.2x%.2x%s|r", c.r * 255, c.g * 255, c.b * 255, e.name))
-		else
-			b:SetText(e.name)
-		end
+		local c = ClassColor(e.class)
+		b:SetText(format("|cff%.2x%.2x%.2x%s|r", c.r * 255, c.g * 255, c.b * 255, e.name))
 		b:Show()
 	end
 	for i = #entries + 1, #buttons do
 		buttons[i].entry = nil
 		buttons[i]:Hide()
 	end
-	Layout()
-	Reposition()
+	QR:UpdateSelected()
 end
 
--- Apparition en fondu glisse a chaque ouverture de l'onglet d'envoi
-local function PlayIntro()
-	if not frame.intro then
-		local ag = frame:CreateAnimationGroup()
-		local a = ag:CreateAnimation("Alpha")
-		a:SetFromAlpha(0) a:SetToAlpha(1) a:SetDuration(0.25) a:SetSmoothing("OUT")
-		frame.intro = ag
-	end
-	frame.intro:Stop()
-	frame.intro:Play()
+function QR:Refresh()
+	if not section then return end
+	FillRows()
+	Postal.Panel:Layout()
 end
 
 ---------------------------------------------------------------------------
@@ -464,48 +475,69 @@ end
 ---------------------------------------------------------------------------
 -- Module
 ---------------------------------------------------------------------------
-local function CreateUI()
-	frame = CreateFrame("Frame", "PostyQR_Frame", SendMailFrame, BackdropTemplateMixin and "BackdropTemplate")
-	frame:SetSize(BUTTON_W, BUTTON_H)
-	if frame.SetBackdrop then
-		frame:SetBackdrop(BACKDROP)
-	end
-	frame:SetFrameLevel(SendMailFrame:GetFrameLevel() + 2)
-
-	addButton = CreateSkinnedButton("PostyQR_AddButton", frame)
-	addButton.icon:SetTexture("Interface\\PaperDollInfoFrame\\Character-Plus")
-	addButton.icon:SetTexCoord(0, 1, 0, 1)
-	addButton:SetText(L["Add"])
-	addButton:SetScript("OnClick", function(self)
+local function SetupAddButton(b)
+	b:SetScript("OnClick", function(self)
 		if Postal_DropDownMenu.initialize ~= QR.AddMenu then
 			PostyDDM_Close()
 			Postal_DropDownMenu.initialize = QR.AddMenu
 		end
-		PostyDDM_Toggle(1, nil, Postal_DropDownMenu, self:GetName(), 0, 0)
+		PostyDDM_Toggle(1, nil, Postal_DropDownMenu, self, 0, 0)
 	end)
-	addButton:SetScript("OnEnter", function(self)
+	b:HookScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(L["Add a recipient"])
 		GameTooltip:AddLine(L["Pick friends, guild mates, contacts or recent recipients to show here."], 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
-	addButton:SetScript("OnLeave", Recipient_OnLeave)
-	addButton:SetScript("OnHide", Postal_DropDownMenu.HideMenu)
+	b:HookScript("OnLeave", Recipient_OnLeave)
+	b:HookScript("OnHide", Postal_DropDownMenu.HideMenu)
+end
 
-	frame:SetScript("OnShow", function()
-		QR:Refresh()
-		PlayIntro()
+local function CreateUI()
+	section = Postal.Panel:AddSection(2, L["Recipients"], LayoutRows, FillRows)
+	local PLUS = "Interface\\PaperDollInfoFrame\\Character-Plus"
+
+	local list = { buttons = {}, create = CreateRow }
+	list.frame = CreateFrame("Frame", nil, section.frame)
+	list.frame:SetAllPoints()
+	list.add = CreateFrame("Button", nil, list.frame, "UIPanelButtonTemplate")
+	list.add:SetSize(ROW_W, ROW_H)
+	list.add:SetText(L["Add"])
+	local plus = list.add:CreateTexture(nil, "OVERLAY")
+	plus:SetTexture(PLUS)
+	plus:SetSize(14, 14)
+	plus:SetPoint("LEFT", 7, 0)
+	SetupAddButton(list.add)
+
+	local classic = { buttons = {}, create = CreateClassicButton }
+	classic.frame = CreateFrame("Frame", nil, section.frame, "BackdropTemplate")
+	classic.frame:SetAllPoints()
+	classic.frame:SetBackdrop(BACKDROP)
+	classic.add = CreateClassicButton(classic.frame)
+	classic.add.icon:SetTexture(PLUS)
+	classic.add:SetText(L["Add"])
+	SetupAddButton(classic.add)
+
+	views.list, views.classic = list, classic
+
+	-- Le champ "A :" change de plusieurs facons (saisie, carnet d'adresses,
+	-- autres addons) : on le relit de temps en temps plutot que de s'y accrocher.
+	local elapsed = 0
+	section.frame:SetScript("OnUpdate", function(_, e)
+		elapsed = elapsed + e
+		if elapsed < 0.15 then return end
+		elapsed = 0
+		QR:UpdateSelected()
 	end)
 end
 
 function QR:OnEnable()
-	if not frame then CreateUI() end
-	frame:Show()
-	if SendMailFrame:IsVisible() then self:Refresh() end
+	if not section then CreateUI() end
+	Postal.Panel:SetSectionShown(section, true)
 end
 
 function QR:OnDisable()
-	if frame then frame:Hide() end
+	Postal.Panel:SetSectionShown(section, false)
 end
 
 function QR.ModuleMenu(self, level)

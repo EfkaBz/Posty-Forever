@@ -14,66 +14,62 @@ local QAButtonMaxRows = 12 -- Nombre max de boutons par colonne
 local QAButtonDialogInfo = "" -- Name|classID|subclassID
 local QAButtons
 
--- Set a button's GameTooltip
-local function SetQAButtonGameTooltip(button, toolTip)
-	button:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-		GameTooltip:SetText(toolTip,1,1,1,1,true)
-		GameTooltip:AddLine(L["Drop an item here to exclude it from Quick Attach."], 0.6, 0.6, 0.6, true)
-		GameTooltip:Show()
-	end)
-	button:SetScript("OnLeave", function()
-		GameTooltip:Hide()
-	end)
+local QASection -- Section du panneau d'envoi (core/Panel.lua)
+
+local function QAButton_OnEnter(self)
+	GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+	GameTooltip:SetText(self.toolTip, 1, 1, 1, 1, true)
+	local name = Postal_QuickAttachGetQAButtonCharName(self.classID, self.subclassID)
+	if name ~= "" then GameTooltip:AddLine(L["Default recipient:"].." "..name, 1, 0.82, 0) end
+	GameTooltip:AddLine(L["Drop an item here to exclude it from Quick Attach."], 0.6, 0.6, 0.6, true)
+	GameTooltip:Show()
 end
 
 -- Create QuickAttach button
 local function CreateQAButton(name, texture, classID, subclassID, toolTip)
-	local ofsxBase, ofsyBase, ofsyGap = 0, 0, 0
-	local scale = 0.73 -- gives good results for classic and retail
-	local TempButton, QAButtonCharName
-	TempButton = CreateFrame("Button", name, SendMailFrame, "ActionButtonTemplate")
-	local buttonHeight = math.floor(TempButton:GetHeight() + 0.5)
-	local buttonWidth = math.floor(TempButton:GetWidth() + 0.5)
-	TempButton:SetScale(scale)
-	TempButton.icon:SetTexture(texture)
-	TempButton:ClearAllPoints()
+	local button = CreateFrame("Button", name, QASection.frame, "ActionButtonTemplate")
+	button.classID, button.subclassID, button.toolTip = classID, subclassID, toolTip
+	button.icon:SetTexture(texture)
 	-- Securite : passe a la colonne suivante si la colonne depasse la hauteur du courrier
 	if QAButtonPos >= QAButtonMaxRows then
 		QAButtonCol = QAButtonCol + 1
 		QAButtonPos = 0
 	end
-	TempButton:SetPoint("TOPLEFT", "MailFrame", "TOPRIGHT", ofsxBase + (buttonWidth + 2) * QAButtonCol, ofsyBase - (buttonHeight + ofsyGap) * QAButtonPos)
-	TempButton:RegisterForClicks("AnyUp")
-	TempButton:SetScript("OnClick", function(self, button, down)
+	button.col, button.row = QAButtonCol, QAButtonPos
+	QAButtonPos = QAButtonPos + 1
+
+	button:SetScript("OnEnter", QAButton_OnEnter)
+	button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	button:RegisterForClicks("AnyUp")
+	button:SetScript("OnClick", function(self, mouseButton)
 		-- Objet tenu par le curseur : on l'ajoute a la liste d'exclusion
 		if Postal_QuickAttachExcludeCursorItem() then return end
-		Postal_QuickAttachButtonClick(button, classID, subclassID)
+		Postal_QuickAttachButtonClick(mouseButton, classID, subclassID)
 	end)
-	TempButton:SetScript("OnReceiveDrag", function() Postal_QuickAttachExcludeCursorItem() end)
-	TempButton:SetFrameLevel(TempButton:GetFrameLevel() + 1)
-	QAButtonCharName = Postal_QuickAttachGetQAButtonCharName(classID, subclassID)
-	if QAButtonCharName ~= "" then toolTip = toolTip.."\n"..L["Default recipient:"].." "..QAButtonCharName end
-	SetQAButtonGameTooltip(TempButton, toolTip)
-	QAButtonPos = QAButtonPos + 1
+	button:SetScript("OnReceiveDrag", function() Postal_QuickAttachExcludeCursorItem() end)
 end
 
--- Hide QuickAttach Buttons
-local function Postal_QuickAttachHideButtons()
-	local i, name
-	for i = 1, #QAButtons, 1 do
-		name = "Postal_QuickAttachButton"..tostring(i)
-		if _G[name] then _G[name]:Hide() end
+-- Place les boutons dans la section : memes colonnes, meme ordre
+local function LayoutButtons(height)
+	local rows, cols = 1, 1
+	for _, def in ipairs(QAButtons) do
+		local b = _G[def[1]]
+		rows, cols = math.max(rows, b.row + 1), math.max(cols, b.col + 1)
 	end
-end
-
--- Show QuickAttach Buttons
-local function Postal_QuickAttachShowButtons()
-	local i, name
-	for i = 1, #QAButtons, 1 do
-		name = "Postal_QuickAttachButton"..tostring(i)
-		if _G[name] then _G[name]:Show() end
+	-- Minimaliste : taille et ecarts d'origine
+	local size = math.floor(_G[QAButtons[1][1]]:GetWidth() + 0.5)
+	local scale, stepX, stepY = 0.73, (size + 2) * 0.73, size * 0.73
+	if not Postal.Panel:IsMinimal() then
+		stepX = math.max(24, math.min(36, math.floor(height / rows)))
+		stepY, scale = stepX, (stepX - 1) / size
 	end
+	for _, def in ipairs(QAButtons) do
+		local b = _G[def[1]]
+		b:SetScale(scale)
+		b:ClearAllPoints()
+		b:SetPoint("TOPLEFT", QASection.frame, "TOPLEFT", b.col * stepX / scale, -b.row * stepY / scale)
+	end
+	return (cols - 1) * stepX + size * scale, rows * stepY
 end
 
 -- Create QuickAttach buttons and hook OnClick events
@@ -195,6 +191,7 @@ function Postal_QuickAttach:OnEnable()
 			table.insert(QAButtons, {"Postal_QuickAttachButton12", "Interface/Icons/INV_Misc_Rune_09", 7, 11, L["Other"]})
 			table.insert(QAButtons, {"Postal_QuickAttachButton13", "Interface/Icons/Ability_Ensnare", 7, -1, L["Trade Goods"]})
 		end
+		QASection = Postal.Panel:AddSection(1, L["Items"], LayoutButtons)
 		for i = 1, #QAButtons, 1 do
 			if QAButtons[i][6] and QAButtonPos > 0 then
 				-- Debut d'une nouvelle colonne
@@ -204,13 +201,13 @@ function Postal_QuickAttach:OnEnable()
 			CreateQAButton(QAButtons[i][1], QAButtons[i][2], QAButtons[i][3], QAButtons[i][4], QAButtons[i][5])
 		end
 	end
-	Postal_QuickAttachShowButtons()
+	Postal.Panel:SetSectionShown(QASection, true)
 end
 
 -- Disabling modules unregisters all events/hook automatically
 function Postal_QuickAttach:OnDisable()
 	Postal_QuickAttach:UnregisterAllEvents()
-	Postal_QuickAttachHideButtons()
+	Postal.Panel:SetSectionShown(QASection, false)
 end
 
 -- Outils de metier classes comme armes : jamais joints par le bouton Armes
@@ -382,87 +379,61 @@ function Postal_QuickAttachButtonClick(button, classID, subclassID)
 	if (button ==  "RightButton") then Postal_QuickAttachRightButtonClick(classID, subclassID) end
 end
 
--- Attach as many items as possible of the specified type to the current send mail.
-function Postal_QuickAttachLeftButtonClick(classID, subclassID)
-	local bagID, bindType, itemclassID, itemID, itemsubclassID, locked, numberOfSlots, slot, slotIndex
-	local name = Postal_QuickAttachGetQAButtonCharName(classID, subclassID)
-	if name ~= "" then
-		SendMailNameEditBox:SetText(name)
-		SendMailNameEditBox:HighlightText()
-	end
-	local bagIDmax = NUM_BAG_FRAMES
-	if Postal.WOWRetail then
-		bagIDmax = bagIDmax + (NUM_REAGENTBAG_FRAMES or 0)
-	end
-	for bagID = 0, bagIDmax, 1 do
-		if (bagID == 0) and Postal.db.profile.QuickAttach.EnableBag0 or
-			(bagID == 1) and Postal.db.profile.QuickAttach.EnableBag1 or
-			(bagID == 2) and Postal.db.profile.QuickAttach.EnableBag2 or
-			(bagID == 3) and Postal.db.profile.QuickAttach.EnableBag3 or
-			(bagID == 4) and Postal.db.profile.QuickAttach.EnableBag4 or
-			(bagID == 5) and Postal.db.profile.QuickAttach.EnableBag5
-		then
-			if Postal.WOWBCClassic then
-				numberOfSlots = GetContainerNumSlots(bagID)
-			else
-				numberOfSlots = C_Container.GetContainerNumSlots(bagID)
-			end
-			for slotIndex = 1, numberOfSlots, 1 do
-				if Postal.WOWBCClassic then
-					locked = select(3, GetContainerItemInfo(bagID, slotIndex))
-				else
-					if C_Container and C_Container.GetContainerItemInfo(bagID, slotIndex) then
-						local itemInfo = C_Container.GetContainerItemInfo(bagID, slotIndex)
-						locked = itemInfo.isLocked
-					else
-						locked = false
-					end
-				end
-				if locked == false then
-					if Postal.WOWBCClassic then
-						itemID = select(10, GetContainerItemInfo(bagID, slotIndex))
-					else
-						if C_Container and C_Container.GetContainerItemInfo(bagID, slotIndex) then
-							local itemInfo = C_Container.GetContainerItemInfo(bagID, slotIndex)
-							itemID = itemInfo.itemID
-							-- Objet deja lie (ex. BoE equipe) : impossible a envoyer
-							if itemInfo.isBound then itemID = nil end
-						else
-							itemID = nil
-						end
-					end
-					if itemID and IsExcluded(itemID) then itemID = nil end
-					if itemID then
-						bindType = select(14, C_Item.GetItemInfo(itemID))
-						if bindType ~= 	LE_ITEM_BIND_ON_ACQUIRE then
-							itemclassID = select(12, C_Item.GetItemInfo(itemID))
-							if itemclassID == classID then
-								itemsubclassID = select(13, C_Item.GetItemInfo(itemID))
-								if Postal.WOWForever and classID == 7 and subclassID ~= -1 then
-									itemsubclassID = GetForeverTradeGoodsSubclass(itemID, itemsubclassID)
-								end
-								if (itemsubclassID == subclassID or subclassID == -1) and not (classID == 2 and IsProfessionTool(itemID, itemclassID, itemsubclassID))
-									and not (Postal.WOWForever and classID == 7 and subclassID == -1 and TradeGoodsAllExclude[itemID])
-									-- First aid and other usable items are not crafting materials
-									and not (Postal.WOWForever and classID == 7 and (subclassID == -1 or subclassID == 11) and IsUsableNonMaterial(itemID))
-									-- Enchanting mats have their own button: never attached by "Trade Goods" (all)
-									and not (Postal.WOWForever and classID == 7 and subclassID == -1 and GetForeverTradeGoodsSubclass(itemID, itemsubclassID) == 12) then
-										if SendMailNumberOfFreeSlots() > 0 then
-											if Postal.WOWBCClassic then
-												PickupContainerItem(bagID, slotIndex)
-											else
-												C_Container.PickupContainerItem(bagID, slotIndex)
-											end
-											ClickSendMailItemButton()
-									end
-								end
-							end
-						end
+-- Appelle fn(sac, emplacement, itemID, classe, sous-classe) pour chaque
+-- objet envoyable (ni verrouille, ni lie, ni exclu) des sacs actives.
+local function ForEachSendableItem(fn)
+	local db = Postal.db.profile.QuickAttach
+	local lastBag = NUM_BAG_FRAMES + (Postal.WOWRetail and (NUM_REAGENTBAG_FRAMES or 0) or 0)
+	for bagID = 0, lastBag do
+		if db["EnableBag"..bagID] then
+			for slotIndex = 1, C_Container.GetContainerNumSlots(bagID) do
+				local info = C_Container.GetContainerItemInfo(bagID, slotIndex)
+				local itemID = info and info.itemID
+				-- isBound : objet deja lie (ex. BoE equipe), impossible a envoyer
+				if itemID and not info.isLocked and not info.isBound and not IsExcluded(itemID) then
+					local itemclassID, itemsubclassID, bindType = select(12, C_Item.GetItemInfo(itemID))
+					if itemclassID and bindType ~= LE_ITEM_BIND_ON_ACQUIRE then
+						fn(bagID, slotIndex, itemID, itemclassID, itemsubclassID)
 					end
 				end
 			end
 		end
 	end
+end
+
+-- L'objet fait-il partie de la categorie du bouton (classID, subclassID) ?
+local function ItemMatches(itemID, itemclassID, itemsubclassID, classID, subclassID)
+	if itemclassID ~= classID then return false end
+	local all = subclassID == -1
+	local foreverGoods = Postal.WOWForever and classID == 7
+	if foreverGoods and not all then
+		itemsubclassID = GetForeverTradeGoodsSubclass(itemID, itemsubclassID)
+	end
+	if not all and itemsubclassID ~= subclassID then return false end
+	if classID == 2 and IsProfessionTool(itemID, itemclassID, itemsubclassID) then return false end
+	if foreverGoods then
+		if all and TradeGoodsAllExclude[itemID] then return false end
+		-- First aid and other usable items are not crafting materials
+		if (all or subclassID == 11) and IsUsableNonMaterial(itemID) then return false end
+		-- Enchanting mats have their own button: never attached by "Trade Goods" (all)
+		if all and GetForeverTradeGoodsSubclass(itemID, itemsubclassID) == 12 then return false end
+	end
+	return true
+end
+
+-- Attach as many items as possible of the specified type to the current send mail.
+function Postal_QuickAttachLeftButtonClick(classID, subclassID)
+	local name = Postal_QuickAttachGetQAButtonCharName(classID, subclassID)
+	if name ~= "" then
+		SendMailNameEditBox:SetText(name)
+		SendMailNameEditBox:HighlightText()
+	end
+	ForEachSendableItem(function(bagID, slotIndex, itemID, itemclassID, itemsubclassID)
+		if ItemMatches(itemID, itemclassID, itemsubclassID, classID, subclassID) and SendMailNumberOfFreeSlots() > 0 then
+			C_Container.PickupContainerItem(bagID, slotIndex)
+			ClickSendMailItemButton()
+		end
+	end)
 end
 
 -- Set the default recipient name to be filled in for the specified type.
@@ -502,14 +473,8 @@ local function Postal_QuickAttachSetQAButtonCharName(name, classID, subclassID)
 	end
 	if name ~= "" then tinsert(db, buttonString) end
 	table.sort(db)
-	if #db == 0 then wipe(Postal.db.profile.QuickAttach) end
-	for i = 1, #QAButtons, 1 do
-		local c, s, t = QAButtons[i][3], QAButtons[i][4], QAButtons[i][5]
-		if tonumber(c) == tonumber(classID) and tonumber(s) == tonumber(subclassID) then
-			if name ~= "" then t = t.."\n"..L["Default recipient:"].." "..name end
-			SetQAButtonGameTooltip(_G[QAButtons[i][1]], t)
-		end
-	end	
+	-- Ne vider que la liste : les sacs actives sont ranges dans la meme table
+	if #db == 0 then Postal.db.profile.QuickAttach.QAbuttons = nil end
 end
 
 -- Define static popup for default character name dialog.

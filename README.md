@@ -26,6 +26,7 @@ Each module can be turned on or off from the Posty menu button on the mailbox.
 - **Express:** mouse shortcuts. Shift-click to take the contents, Ctrl-click to return to sender, Alt-click an item to send it to your default recipient, Ctrl-click to attach similar items.
 - **BlackBook:** a contact list next to the To: field, with your alts, friends, the remembered characters of your Battle.net friends (even when they are offline), guild members and recently mailed players, plus better name completion.
 - **QuickAttach:** buttons to attach trade goods by type (cloth, herbs, metal and stone, leather, enchanting, gems and more) in one click.
+- **Quick Recipients:** your alts and the people you choose, one click to fill the To: field. Shown with QuickAttach in a panel attached to the mail window; the Minimalist check box keeps only the buttons.
 - **Wire:** fills the subject with the amount of gold sent when the subject is empty.
 - **Rake:** prints how much gold you collected during your mail session.
 - **DoNotWant:** an icon that shows whether a mail will be returned or deleted when it expires.
@@ -56,6 +57,7 @@ Chaque module s'active ou se désactive depuis le bouton de menu Posty sur la bo
 - **Express :** des raccourcis souris. Maj-clic pour prendre le contenu, Ctrl-clic pour renvoyer à l'expéditeur, Alt-clic sur un objet pour l'envoyer à votre destinataire par défaut, Ctrl-clic pour joindre les objets similaires.
 - **BlackBook :** une liste de contacts à côté du champ « À : », avec vos rerolls, amis, les personnages retenus de vos amis Battle.net (même déconnectés), membres de guilde et derniers destinataires, et une meilleure complétion des noms.
 - **QuickAttach :** des boutons pour joindre les composants par type (tissu, herbes, métal et pierre, cuir, enchantement, gemmes, etc.) en un clic.
+- **Destinataires rapides :** vos rerolls et les personnes de votre choix, un clic pour remplir le champ « À : ». Affichés avec QuickAttach dans un panneau collé à la fenêtre du courrier ; la case Minimaliste ne garde que les boutons.
 - **Wire :** remplit l'objet du courrier avec le montant envoyé quand l'objet est vide.
 - **Rake :** affiche l'or récupéré pendant votre passage à la boîte aux lettres.
 - **DoNotWant :** une icône qui indique si un courrier sera renvoyé ou supprimé à son expiration.

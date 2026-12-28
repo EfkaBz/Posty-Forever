@@ -1,8 +1,6 @@
 -- Posty (Forever) : habillage des fenetres de Posty (historique des envois).
--- Theme "Par defaut" : interface personnalisee (fenetres arrondies en 9-slice,
--- halo, lueur interieure, animations d'ouverture / fermeture, survols en fondu).
--- Theme "Forever" : l'interface de base du jeu (fenetre a portrait, parchemin,
--- boutons rouges). Couleurs tirees de l'icone : bleu nuit et or.
+-- Interface de base du jeu : fenetre a portrait, parchemin, boutons rouges.
+-- Le skin personnalise d'origine (S.FOREVER = false) n'est plus utilise.
 -- Base : Core/Skin.lua de Books on map (Forever).
 local Postal = LibStub("AceAddon-3.0"):GetAddon("Posty_Forever")
 
@@ -46,12 +44,10 @@ local FOREVER = {
 	glow = { 1, 0.8, 0.3, 1 },
 }
 
--- Le theme est fixe une fois (avant la premiere fenetre) : en changer recharge l'UI.
-function S.ApplyTheme(theme)
-	if S.themeApplied then return end
-	S.themeApplied = true
-	S.FOREVER = theme == "forever"
-	if not S.FOREVER then return end
+-- Posty utilise toujours l'interface de base du jeu (choix de l'auteur).
+function S.ApplyTheme()
+	if S.FOREVER then return end
+	S.FOREVER = true
 	for key, col in pairs(FOREVER) do
 		local t = C[key]
 		t[1], t[2], t[3], t[4] = col[1], col[2], col[3], col[4]
