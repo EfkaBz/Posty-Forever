@@ -13,6 +13,9 @@ local USAGE = "Usage: /posty [help | history | version [on|off]]"
 local T = {}
 
 T.enUS = {
+	["Note for %s:"] = true,
+	["Add or Edit Note"] = true,
+	["|cffeda55fShift-Click|r to write a note."] = true,
 	["Minimalist"] = true,
 	["Shows only the buttons next to the mail window, without the panel."] = true,
 	["Items"] = true,
@@ -43,6 +46,9 @@ T.enUS = {
 }
 
 T.frFR = {
+	["Note for %s:"] = "Note pour %s :",
+	["Add or Edit Note"] = "Ajouter ou modifier une note",
+	["|cffeda55fShift-Click|r to write a note."] = "|cffeda55fMaj-clic|r pour écrire une note.",
 	["Minimalist"] = "Minimaliste",
 	["Shows only the buttons next to the mail window, without the panel."] = "N'affiche que les boutons à côté du courrier, sans le panneau.",
 	["Items"] = "Objets",
@@ -75,6 +81,9 @@ T.frFR = {
 }
 
 T.deDE = {
+	["Note for %s:"] = "Notiz für %s:",
+	["Add or Edit Note"] = "Notiz hinzufügen oder bearbeiten",
+	["|cffeda55fShift-Click|r to write a note."] = "|cffeda55fUmschalt-Klick|r, um eine Notiz zu schreiben.",
 	["Minimalist"] = "Minimalistisch",
 	["Shows only the buttons next to the mail window, without the panel."] = "Zeigt nur die Schaltflächen neben dem Postfenster, ohne das Fenster.",
 	["Items"] = "Gegenstände",
@@ -107,6 +116,9 @@ T.deDE = {
 }
 
 T.esES = {
+	["Note for %s:"] = "Nota para %s:",
+	["Add or Edit Note"] = "Añadir o editar nota",
+	["|cffeda55fShift-Click|r to write a note."] = "|cffeda55fMayús-clic|r para escribir una nota.",
 	["Minimalist"] = "Minimalista",
 	["Shows only the buttons next to the mail window, without the panel."] = "Muestra solo los botones junto a la ventana del correo, sin el panel.",
 	["Items"] = "Objetos",
@@ -139,6 +151,9 @@ T.esES = {
 }
 
 T.itIT = {
+	["Note for %s:"] = "Nota per %s:",
+	["Add or Edit Note"] = "Aggiungi o modifica nota",
+	["|cffeda55fShift-Click|r to write a note."] = "|cffeda55fMaiusc-clic|r per scrivere una nota.",
 	["Minimalist"] = "Minimalista",
 	["Shows only the buttons next to the mail window, without the panel."] = "Mostra solo i pulsanti accanto alla finestra della posta, senza il pannello.",
 	["Items"] = "Oggetti",
@@ -171,6 +186,9 @@ T.itIT = {
 }
 
 T.ptBR = {
+	["Note for %s:"] = "Nota para %s:",
+	["Add or Edit Note"] = "Adicionar ou editar nota",
+	["|cffeda55fShift-Click|r to write a note."] = "|cffeda55fShift-clique|r para escrever uma nota.",
 	["Minimalist"] = "Minimalista",
 	["Shows only the buttons next to the mail window, without the panel."] = "Mostra apenas os botões ao lado da janela do correio, sem o painel.",
 	["Items"] = "Itens",
@@ -203,6 +221,9 @@ T.ptBR = {
 }
 
 T.ruRU = {
+	["Note for %s:"] = "Заметка о персонаже %s:",
+	["Add or Edit Note"] = "Добавить или изменить заметку",
+	["|cffeda55fShift-Click|r to write a note."] = "|cffeda55fShift-щелчок|r, чтобы написать заметку.",
 	["Minimalist"] = "Минимализм",
 	["Shows only the buttons next to the mail window, without the panel."] = "Показывать только кнопки рядом с окном почты, без панели.",
 	["Items"] = "Предметы",
@@ -235,6 +256,9 @@ T.ruRU = {
 }
 
 T.koKR = {
+	["Note for %s:"] = "%s 메모:",
+	["Add or Edit Note"] = "메모 추가 또는 편집",
+	["|cffeda55fShift-Click|r to write a note."] = "|cffeda55fShift-클릭|r: 메모 작성",
 	["Minimalist"] = "간단히",
 	["Shows only the buttons next to the mail window, without the panel."] = "패널 없이 우편 창 옆에 버튼만 표시합니다.",
 	["Items"] = "아이템",
@@ -267,6 +291,9 @@ T.koKR = {
 }
 
 T.zhCN = {
+	["Note for %s:"] = "%s 的备注：",
+	["Add or Edit Note"] = "添加或编辑备注",
+	["|cffeda55fShift-Click|r to write a note."] = "|cffeda55fShift-点击|r编写备注。",
 	["Minimalist"] = "简洁",
 	["Shows only the buttons next to the mail window, without the panel."] = "只在邮件窗口旁显示按钮，不显示面板。",
 	["Items"] = "物品",
@@ -299,6 +326,9 @@ T.zhCN = {
 }
 
 T.zhTW = {
+	["Note for %s:"] = "%s 的備註：",
+	["Add or Edit Note"] = "新增或編輯備註",
+	["|cffeda55fShift-Click|r to write a note."] = "|cffeda55fShift-點擊|r編寫備註。",
 	["Minimalist"] = "簡潔",
 	["Shows only the buttons next to the mail window, without the panel."] = "只在郵件視窗旁顯示按鈕，不顯示面板。",
 	["Items"] = "物品",

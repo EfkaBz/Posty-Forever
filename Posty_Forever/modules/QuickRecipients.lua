@@ -7,10 +7,12 @@ local L = LibStub("AceLocale-3.0"):GetLocale("Posty_Forever")
 QR.description = L["Adds one-click recipient buttons (your alts and chosen people) next to the quick attach buttons."]
 QR.description2 = L[ [[|cFFFFCC00*|r Left-click a name to put it in the To: field.
 |cFFFFCC00*|r Right-click a name to remove it from the list.
+|cFFFFCC00*|r Shift-click a name to write a note about it.
 |cFFFFCC00*|r Use the + button to add friends, guild mates, contacts or recent recipients.]] ]
 
 local ROW_W, ROW_H, GAP = 174, 22, 1
 local PAGE = 25
+local MAX_W, MARGINS = 280, 30 -- colonne elargie par une note ; icone et marges d'une ligne
 
 local section -- section du panneau
 local views = {} -- "list" : liste du panneau ; "classic" : mode minimaliste
@@ -172,6 +174,11 @@ end
 local function Recipient_OnClick(self, button)
 	local entry = self.entry
 	if not entry then return end
+	if button == "LeftButton" and IsShiftKeyDown() then
+		GameTooltip:Hide()
+		Postal.Notes:Edit(entry.name)
+		return
+	end
 	if button == "RightButton" then
 		if entry.alt then DB().hiddenAlts[entry.name] = true else Unpin(entry.name) end
 		QR:Refresh()
@@ -194,8 +201,11 @@ local function Recipient_OnEnter(self)
 	if e.alt then
 		GameTooltip:AddLine(L["Alt"]..(e.level and tonumber(e.level) and tonumber(e.level) > 0 and (" - "..(LEVEL or "Level").." "..e.level) or ""), 0.8, 0.8, 0.8)
 	end
+	local note = Postal.Notes:Get(e.name)
+	if note then GameTooltip:AddLine(note, 1, 0.82, 0, true) end
 	GameTooltip:AddLine(L["|cffeda55fLeft-Click|r to set as recipient."], 1, 1, 1)
 	GameTooltip:AddLine(L["|cffeda55fRight-Click|r to remove from the list."], 1, 1, 1)
+	GameTooltip:AddLine(L["|cffeda55fShift-Click|r to write a note."], 1, 1, 1)
 	GameTooltip:Show()
 end
 
@@ -220,9 +230,16 @@ local function LayoutRows(height)
 	local maxRows = math.max(4, math.floor((height + GAP) / (ROW_H + GAP)))
 	local shown = {}
 	for _, b in ipairs(view.buttons) do if b:IsShown() then shown[#shown + 1] = b end end
+	-- La colonne s'elargit juste assez pour les notes ; sans note, rien ne change
+	for _, b in ipairs(shown) do
+		if Postal.Notes:Get(b.entry.name) then
+			width = math.max(width, math.min(MAX_W, math.ceil(b.text:GetUnboundedStringWidth()) + MARGINS))
+		end
+	end
 	shown[#shown + 1] = view.add
 	for i, b in ipairs(shown) do
 		local col, row = math.floor((i - 1) / maxRows), (i - 1) % maxRows
+		b:SetWidth(width)
 		b:ClearAllPoints()
 		b:SetPoint("TOPLEFT", view.frame, "TOPLEFT", pad + col * (width + space), -pad - row * (ROW_H + GAP))
 	end
@@ -258,9 +275,9 @@ local function FillRows()
 		end
 		b.entry = e
 		SetIcon(b, e.class)
-		-- Nom a la couleur de sa classe (lisible d'un coup d'oeil)
+		-- Nom a la couleur de sa classe (lisible d'un coup d'oeil), puis sa note
 		local c = ClassColor(e.class)
-		b:SetText(format("|cff%.2x%.2x%.2x%s|r", c.r * 255, c.g * 255, c.b * 255, e.name))
+		b:SetText(format("|cff%.2x%.2x%.2x%s|r", c.r * 255, c.g * 255, c.b * 255, e.name)..Postal.Notes:Suffix(e.name))
 		b:Show()
 	end
 	for i = #entries + 1, #buttons do

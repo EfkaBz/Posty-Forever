@@ -200,6 +200,7 @@ L["QuickRecipients"] = "Quick Recipients"
 L["Adds one-click recipient buttons (your alts and chosen people) next to the quick attach buttons."] = true
 L[ [=[|cFFFFCC00*|r Left-click a name to put it in the To: field.
 |cFFFFCC00*|r Right-click a name to remove it from the list.
+|cFFFFCC00*|r Shift-click a name to write a note about it.
 |cFFFFCC00*|r Use the + button to add friends, guild mates, contacts or recent recipients.]=] ] = true
 L["Alt"] = true
 L["|cffeda55fLeft-Click|r to set as recipient."] = true
@@ -749,8 +750,10 @@ L["QuickRecipients"] = "Destinataires rapides"
 L["Adds one-click recipient buttons (your alts and chosen people) next to the quick attach buttons."] = "Ajoute des boutons de destinataires en un clic (vos rerolls et les personnes choisies) à côté des boutons de pièces jointes rapides."
 L[ [=[|cFFFFCC00*|r Left-click a name to put it in the To: field.
 |cFFFFCC00*|r Right-click a name to remove it from the list.
+|cFFFFCC00*|r Shift-click a name to write a note about it.
 |cFFFFCC00*|r Use the + button to add friends, guild mates, contacts or recent recipients.]=] ] = [=[|cFFFFCC00*|r Clic gauche sur un nom pour le mettre dans le champ À :.
 |cFFFFCC00*|r Clic droit sur un nom pour le retirer de la liste.
+|cFFFFCC00*|r Maj-clic sur un nom pour y écrire une note.
 |cFFFFCC00*|r Le bouton + permet d'ajouter des amis, membres de guilde, contacts ou destinataires récents.]=]
 L["Alt"] = "Reroll"
 L["|cffeda55fLeft-Click|r to set as recipient."] = "|cffeda55fClic gauche|r pour en faire le destinataire."

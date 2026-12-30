@@ -78,6 +78,8 @@ local defaults = {
 		-- Personnages vus de chaque ami Battle.net, ranges par BattleTag :
 		-- [tag] = { name = "Pseudo", chars = { ["Perso|Royaume"] = "faction|niveau|classe|projet|vu" } }
 		BNetFriendAlts = {},
+		-- Notes sur les personnages (core/Notes.lua) : [nom en minuscules] = texte
+		Notes = {},
 		BlackBook = {
 			alts = {},
 		EnableDefault = false,

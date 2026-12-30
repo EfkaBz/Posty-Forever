@@ -468,6 +468,22 @@ function Postal_BlackBook.SetSendMailName(dropdownbutton, arg1, arg2, checked)
 	PostyDDM_Close()
 end
 
+-- Dans tout ce fichier, une ligne de menu qui choisit un destinataire affiche
+-- aussi la note de ce personnage.
+local AddMenuButton = PostyDDM_AddButton
+local function PostyDDM_AddButton(info, level)
+	local text = info.text
+	if text and info.arg1 and info.func == Postal_BlackBook.SetSendMailName then
+		info.text = text..Postal.Notes:Suffix(info.arg1)
+	end
+	AddMenuButton(info, level)
+	info.text = text
+end
+
+function Postal_BlackBook.EditNote()
+	Postal.Notes:Edit(SendMailNameEditBox:GetText())
+end
+
 function Postal_BlackBook.AddContact(dropdownbutton, arg1, arg2, checked)
 	local name = strtrim(SendMailNameEditBox:GetText())
 	if name == "" then return end
@@ -810,6 +826,11 @@ function Postal_BlackBook.BlackBookMenu(self, level)
 
 		info.text = L["Remove Contact"]
 		info.func = Postal_BlackBook.RemoveContact
+		PostyDDM_AddButton(info, level)
+
+		info.text = L["Add or Edit Note"]
+		info.func = Postal_BlackBook.EditNote
+		info.disabled = strtrim(SendMailNameEditBox:GetText()) == "" or nil
 		PostyDDM_AddButton(info, level)
 
 		info.disabled = 1
