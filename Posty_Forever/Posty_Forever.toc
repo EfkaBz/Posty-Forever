@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Posty (Forever)
 ## Author: Xinhuan & Postal authors (Forever port: Daeler)
-## Version: 1.2.1
+## Version: 1.2.2
 ## X-Credits: Based on Postal v4.3.4 by Xinhuan, Ammo, Rabbit, Grennon, Mikk, oscarucb, Jonny aka The_Original_Manbot - https://www.curseforge.com/wow/addons/postal
 ## X-License: All Rights Reserved (Postal) - see LICENSE.txt
 ## SavedVariables: PostyForeverDB
@@ -32,6 +32,7 @@ core\Skin.lua
 core\Panel.lua
 core\Notes.lua
 core\Version.lua
+core\Bug.lua
 core\Options.lua
 
 # --- Modules de Postal : chacun peut etre desactive depuis le menu de Posty ------

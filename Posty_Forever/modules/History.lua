@@ -313,6 +313,7 @@ local function build()
 		DB().pos = { p, rp, x, y }
 	end)
 	tinsert(UISpecialFrames, "PostyForeverHistoryFrame")
+	Postal.BugButton(frame.titleBar):SetPoint("RIGHT", frame.corner, "LEFT", -8, 0)
 
 	if not S.FOREVER then
 		local ver = S.Text(frame.titleBar, 11, "muted")

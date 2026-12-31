@@ -601,6 +601,10 @@ function Postal.Menu(self, level)
 		info.func = Postal.About
 		PostyDDM_AddButton(info, level)
 
+		info.text = Postal.BugText("report")
+		info.func = function() PostyDDM_Close() Postal.ReportBug() end
+		PostyDDM_AddButton(info, level)
+
 		info.disabled = 1
 		info.text = nil
 		info.func = nil
@@ -804,6 +808,8 @@ function Postal:CreateAboutFrame()
 		local close = CreateFrame("Button", nil, aboutFrame, "UIPanelCloseButton")
 		close:SetPoint("TOPRIGHT", aboutFrame, "TOPRIGHT")
 	end
+	local bug = Postal.BugButton(aboutFrame)
+	bug:SetPoint("TOPRIGHT", aboutFrame, "TOPRIGHT", -34, -5)
 	Postal.aboutFrame = aboutFrame
 	Postal.CreateAboutFrame = nil -- Kill ourselves
 end

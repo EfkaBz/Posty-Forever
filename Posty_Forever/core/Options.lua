@@ -64,6 +64,8 @@ local function buildSettingsPanel(panel)
 		closeGameSettings()
 		Postal:OpenMain()
 	end)
+
+	Postal.BugButton(panel):SetPoint("LEFT", help, "RIGHT", 10, 0)
 end
 
 local function registerSettings()
@@ -112,6 +114,8 @@ SlashCmdList["POSTYFOREVER"] = function(msg)
 		Postal:ToggleHistory()
 	elseif cmd == "version" then
 		Postal:VersionCommand(arg and strtrim(arg) or nil)
+	elseif cmd == "bug" then
+		Postal.ReportBug()
 	elseif cmd == "" or cmd == "help" then
 		Postal:OpenMain()
 	else
