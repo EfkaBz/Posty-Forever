@@ -34,6 +34,15 @@ Each module can be turned on or off from the Posty menu button on the mailbox.
 - **CarbonCopy:** copy the text of a mail.
 - **Forward:** forward the contents of a mail.
 - **TradeBlock:** blocks trade requests while the mailbox is open.
+- **History:** the mail you sent, shared by all your characters.
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `/posty` | Open the Posty menu at a mailbox, or show the help |
+| `/posty history` | Open the history of sent mail |
+| `/posty version [on\|off]` | Show the version, turn the new version alert on or off |
 
 ### Installation
 
@@ -66,6 +75,15 @@ Chaque module s'active ou se désactive depuis le bouton de menu Posty sur la bo
 - **CarbonCopy :** copier le texte d'un courrier.
 - **Forward :** transférer le contenu d'un courrier.
 - **TradeBlock :** bloque les demandes d'échange tant que la boîte aux lettres est ouverte.
+- **History :** l'historique de vos envois, commun à tous vos personnages.
+
+### Commandes
+
+| Commande | Effet |
+|---|---|
+| `/posty` | Ouvrir le menu Posty devant une boîte aux lettres, sinon afficher l'aide |
+| `/posty history` | Ouvrir l'historique des envois |
+| `/posty version [on\|off]` | Afficher la version, activer ou couper l'alerte de nouvelle version |
 
 ### Installation
 
